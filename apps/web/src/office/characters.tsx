@@ -14,7 +14,21 @@ export type { AgentColors } from "./characterModel";
  * Animações de estado (bob/shake/tilt) são aplicadas no grupo inteiro —
  * clips esqueléticos `idle|listening|processing|speaking|success|error`
  * ficam reservados para os GLBs rigados finais (pipeline Onda 05).
+ *
+ * ABS07-T04 (inspeção real, scripts/abs07-3d-inspect.mjs): os 6 GLBs
+ * NÃO têm rig esquelético — 0 skins, 0 joints, 0 nós com skin. São modelos
+ * de partes rígidas animados por trilhas de transformação de nós. Rig
+ * esquelético (skinning) é INVIÁVEL sem refazer os modelos (re-skinning
+ * no Blender); NÃO foi feito aqui. O que existe e já é tocado pelo
+ * AnimationMixer com crossfade de 250 ms: os 6 clips por nó em cada GLB
+ * (idle, listening, processing, speaking, success, error).
  */
+
+/* ABS07-T04: pré-carrega os 6 GLBs quando o chunk do escritório é avaliado
+   (antes do primeiro useGLTF), para que a troca de aba Escritório não
+   espere o fetch de cada modelo e o cache drei já esteja quente. */
+const GLB_AGENT_IDS = ["aegis", "relay", "scout", "meridian", "beacon", "pledge"] as const;
+for (const id of GLB_AGENT_IDS) useGLTF.preload(`/assets/characters/glb/${id}.glb`);
 
 const STATE_TUNE: Record<VisualState, { bob: number; speed: number; pulse: number; shake: number; spin: number }> = {
   idle:       { bob: 0.03, speed: 2.0,  pulse: 1.0,  shake: 0, spin: 0 },
@@ -25,7 +39,10 @@ const STATE_TUNE: Record<VisualState, { bob: number; speed: number; pulse: numbe
   error:      { bob: 0.02, speed: 9.0,  pulse: 1.0,  shake: 1, spin: 0 },
 };
 
-function useReducedMotion(): boolean {
+/** AURORA A07: exportado para Office3D — o holograma central, o orbe de
+ *  estado e o anel de seleção também devem respeitar reduced-motion
+ *  (antes só o AnimatedFigure respeitava). */
+export function useReducedMotion(): boolean {
   return useMemo(
     () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
     [],
@@ -71,6 +88,12 @@ function GlbFigure({ agentId, state }: { agentId: string; state: VisualState }) 
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionsRef = useRef(new Map<string, THREE.AnimationAction>());
   const currentRef = useRef<THREE.AnimationAction | null>(null);
+  /* ABS07-T04: animação de entrada — o personagem surge (escala 0,85→1,
+     y −0,15→0, easeOutCubic, 700 ms) na primeira montagem; com
+     prefers-reduced-motion aparece direto no estado final. */
+  const enterRef = useRef<THREE.Group>(null);
+  const enterStartRef = useRef<number | null>(null);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const mixer = new THREE.AnimationMixer(cloned);
@@ -95,8 +118,26 @@ function GlbFigure({ agentId, state }: { agentId: string; state: VisualState }) 
     currentRef.current = next;
   }, [state]);
 
-  useFrame((_, delta) => { mixerRef.current?.update(delta); });
-  return <primitive object={cloned} />;
+  useFrame(({ clock }, delta) => {
+    mixerRef.current?.update(delta);
+    const g = enterRef.current;
+    if (!g) return;
+    if (reducedMotion) {
+      g.scale.setScalar(1);
+      g.position.y = 0;
+      return;
+    }
+    if (enterStartRef.current === null) enterStartRef.current = clock.getElapsedTime();
+    const p = Math.min(1, (clock.getElapsedTime() - enterStartRef.current) / 0.7);
+    const e = 1 - Math.pow(1 - p, 3);
+    g.scale.setScalar(0.85 + 0.15 * e);
+    g.position.y = -0.15 * (1 - e);
+  });
+  return (
+    <group ref={enterRef}>
+      <primitive object={cloned} />
+    </group>
+  );
 }
 
 class GlbBoundary extends Component<{ fallback: ReactNode; onError: () => void; children: ReactNode }, { failed: boolean }> {
@@ -133,10 +174,12 @@ export function AgentAvatar({
   facing?: number;
 }) {
   const ring = useRef<THREE.Mesh>(null);
+  const reduced = useReducedMotion();
   useFrame(({ clock }) => {
     if (ring.current) {
       const m = ring.current.material as THREE.MeshBasicMaterial;
-      m.opacity = 0.45 + Math.sin(clock.getElapsedTime() * 3) * 0.2;
+      /* AURORA A07: sem pulsação com prefers-reduced-motion. */
+      m.opacity = reduced ? 0.45 : 0.45 + Math.sin(clock.getElapsedTime() * 3) * 0.2;
     }
   });
   return (
@@ -166,12 +209,18 @@ const STATE_COLOR: Record<VisualState, string> = {
 
 function StateOrb({ state }: { state: VisualState }) {
   const ref = useRef<THREE.Mesh>(null);
+  const reduced = useReducedMotion();
   useFrame(({ clock }) => {
-    if (ref.current) {
-      ref.current.position.y = 2.35 + Math.sin(clock.getElapsedTime() * 2) * 0.05;
-      const s = state === "idle" ? 0.8 : 1;
-      ref.current.scale.setScalar(s);
+    if (!ref.current) return;
+    /* AURORA A07: sem flutuação com prefers-reduced-motion. */
+    if (reduced) {
+      ref.current.position.y = 2.35;
+      ref.current.scale.setScalar(1);
+      return;
     }
+    ref.current.position.y = 2.35 + Math.sin(clock.getElapsedTime() * 2) * 0.05;
+    const s = state === "idle" ? 0.8 : 1;
+    ref.current.scale.setScalar(s);
   });
   return (
     <mesh ref={ref} position={[0, 2.35, 0]}>

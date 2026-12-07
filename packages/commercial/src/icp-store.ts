@@ -3,13 +3,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type {
-  CommercialIcpProfile,
-  CommercialIcpHistory,
-  IcpInclusionRule,
-  IcpExclusionRule,
-  IcpWeights,
-} from "@bgo/contracts";
+import type { CommercialIcpProfile, CommercialIcpHistory } from "@bgo/contracts";
 import { DEFAULT_COMMERCIAL_ICP_PROFILE } from "./icp-engine";
 
 export interface IcpStorePort {

@@ -1,21 +1,25 @@
 import type { AiGateway, CompletionResult } from "./index";
+import {
+  resolvePrompt,
+  renderPrompt,
+  type AgentTaskId,
+  type MissionType,
+} from "./prompts";
+
+// AgentTaskId/MissionType são exportados pelo registro (prompts.ts) via index.ts.
 
 /**
- * Casos de uso supervisionados dos 5 agentes restantes (Onda 15).
+ * Casos de uso supervisionados dos 5 agentes restantes (Onda 15) +
+ * execução dentro de steps de missão (Onda 16, ABS02).
  * Mesmo contrato do Meridian: entrada sanitizada, saída validada por schema,
  * guarda anti-promoções, provider/model/promptVersion auditáveis.
  * Nada aqui dispara ação externa — resultados são registros para revisão humana.
+ *
+ * Onda 16: `missionType` seleciona o prompt versionado por agente e por tipo
+ * de missão; `memoryContext` (Onda 28) injeta resumo rolante + versão da
+ * memória usada; `fallbackUsed` marca quando o provedor preferido falhou e
+ * o router caiu para o mock determinístico/SIMULADO — nunca fingir real.
  */
-
-export type AgentTaskId = "scout" | "beacon" | "relay" | "pledge" | "aegis";
-
-const TASK_PROMPT: Record<AgentTaskId, { promptKey: string; promptVersion: string; expectsJson: boolean }> = {
-  scout: { promptKey: "scout.research.v1", promptVersion: "prompt-v1", expectsJson: true },
-  beacon: { promptKey: "beacon.draft.v1", promptVersion: "prompt-v1", expectsJson: false },
-  relay: { promptKey: "relay.plan.v1", promptVersion: "prompt-v1", expectsJson: true },
-  pledge: { promptKey: "pledge.followup.v1", promptVersion: "prompt-v1", expectsJson: true },
-  aegis: { promptKey: "aegis.supervise.v1", promptVersion: "prompt-v1", expectsJson: true },
-};
 
 export interface AgentTaskResult {
   ok: boolean;
@@ -25,6 +29,11 @@ export interface AgentTaskResult {
   model: string;
   promptKey: string;
   promptVersion: string;
+  missionType: MissionType;
+  /** True quando o provedor preferido falhou e houve fallback p/ SIMULADO. */
+  fallbackUsed: boolean;
+  /** Versão da memória comercial usada nesta inferência (Onda 28). */
+  memoryVersion?: number;
   output?: string;
   parsed?: Record<string, unknown>;
   rejectedReason?: string;
@@ -53,8 +62,8 @@ function extractJson(raw: string): Record<string, unknown> | null {
   }
 }
 
-/** Valida campos mínimos esperados por agente. */
-function schemaOk(agent: AgentTaskId, obj: Record<string, unknown>): boolean {
+/** Valida campos mínimos esperados por agente (exportado p/ evaluation.ts). */
+export function validateAgentOutputSchema(agent: AgentTaskId, obj: Record<string, unknown>): boolean {
   switch (agent) {
     case "scout":
       return Array.isArray(obj.sources) || Array.isArray(obj.signals);
@@ -64,6 +73,8 @@ function schemaOk(agent: AgentTaskId, obj: Record<string, unknown>): boolean {
       return typeof obj.commitment === "string" || typeof obj.remindAt === "string";
     case "aegis":
       return Array.isArray(obj.risks) || Array.isArray(obj.approvalsNeeded);
+    case "meridian":
+      return typeof obj.diagnosis === "string" || typeof obj.score === "number";
     case "beacon":
       return true; // saída textual
   }
@@ -78,18 +89,60 @@ export async function agentTask(
     correlationId?: string;
     approvedClaims?: string[];
     maxTokens?: number;
+    /** Tipo de missão: seleciona o prompt versionado (default por agente). */
+    missionType?: MissionType;
+    /** Versão de prompt pedida explicitamente (A/B, Onda 28). */
+    promptVersion?: string;
+    /** Provedor preferido; falha dele → fallback determinístico/SIMULADO. */
+    preferredProvider?: string;
+    /** Contexto de memória comercial rolante (Onda 28). */
+    memoryContext?: { text: string; version: number };
   },
 ): Promise<AgentTaskResult> {
-  const task = TASK_PROMPT[opts.agentId];
+  const missionType = opts.missionType ?? (opts.agentId === "meridian" ? "lead-qualification" : "opportunity-prospecting");
+  const task = resolvePrompt(opts.agentId, missionType, opts.promptVersion);
+  if (!task) {
+    return {
+      ok: false,
+      simulated: true,
+      agentId: opts.agentId,
+      provider: "none",
+      model: "none",
+      promptKey: `${opts.agentId}.unknown`,
+      promptVersion: opts.promptVersion ?? "unversioned",
+      missionType,
+      fallbackUsed: false,
+      rejectedReason: `prompt versionado não encontrado: agente=${opts.agentId} missionType=${missionType} version=${opts.promptVersion ?? "default"}`,
+    };
+  }
+  const input = sanitizeForAi(opts.input);
+  // O prompt renderizado (com few-shot) é o que o provedor vê; o gateway
+  // recebe o input estruturado e o template fica registrado em auditoria
+  // via promptKey/promptVersion. O texto renderizado é anexado como
+  // `_promptRendered` apenas para o mock determinístico inspecionar.
+  const rendered = renderPrompt(task, {
+    ...input,
+    ...(opts.memoryContext ? { memory: opts.memoryContext.text } : {}),
+  });
   const res: CompletionResult = await gateway.complete({
     agentId: opts.agentId,
-    promptKey: task.promptKey,
-    promptVersion: task.promptVersion,
-    input: sanitizeForAi(opts.input),
+    promptKey: task.key,
+    promptVersion: task.version,
+    input: {
+      ...input,
+      _promptRendered: rendered,
+      ...(opts.memoryContext ? { _memoryVersion: opts.memoryContext.version } : {}),
+    },
     ...(opts.maxTokens !== undefined ? { maxTokens: opts.maxTokens } : { maxTokens: 800 }),
     ...(opts.missionId !== undefined ? { missionId: opts.missionId } : {}),
     ...(opts.correlationId !== undefined ? { correlationId: opts.correlationId } : {}),
+    ...(opts.preferredProvider !== undefined ? { preferredProvider: opts.preferredProvider } : {}),
   });
+
+  const fallbackUsed =
+    opts.preferredProvider !== undefined &&
+    opts.preferredProvider !== "mock" &&
+    res.provider === "mock";
 
   const base: AgentTaskResult = {
     ok: res.ok,
@@ -99,6 +152,9 @@ export async function agentTask(
     model: res.model,
     promptKey: res.promptKey,
     promptVersion: res.promptVersion,
+    missionType,
+    fallbackUsed,
+    ...(opts.memoryContext ? { memoryVersion: opts.memoryContext.version } : {}),
     ...(res.latencyMs !== undefined ? { latencyMs: res.latencyMs } : {}),
     ...(res.tokensIn !== undefined ? { tokensIn: res.tokensIn } : {}),
     ...(res.tokensOut !== undefined ? { tokensOut: res.tokensOut } : {}),
@@ -118,7 +174,7 @@ export async function agentTask(
   }
 
   const parsed = extractJson(text);
-  if (!parsed || !schemaOk(opts.agentId, parsed)) {
+  if (!parsed || !validateAgentOutputSchema(opts.agentId, parsed)) {
     return {
       ...base,
       output: text,

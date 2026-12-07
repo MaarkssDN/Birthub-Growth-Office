@@ -1,0 +1,277 @@
+{
+  "run": "abs07-e2e-1796597737985",
+  "startedAt": "2026-12-06T22:55:37.985Z",
+  "durationMs": 6364,
+  "apiPid": 34916,
+  "workerPid": 34921,
+  "apiExit": 0,
+  "workerExit": 0,
+  "ports": {
+    "api": 4181,
+    "postgres": 5437,
+    "redis": 6387
+  },
+  "databaseUrl": "postgresql://bgo:***@127.0.0.1:5437/birthub_growth_office_dev",
+  "redisUrl": "redis://127.0.0.1:6387",
+  "steps": [
+    {
+      "name": "health: API com persistência postgres + fila bullmq",
+      "ok": true,
+      "detail": {
+        "persistence": "postgres",
+        "queueBackend": "bullmq"
+      }
+    },
+    {
+      "name": "health: worker vivo (heartbeat ≤ 30s)",
+      "ok": true,
+      "detail": {
+        "alive": true,
+        "heartbeatAgeSec": 0
+      }
+    },
+    {
+      "name": "CSV importado (2 empresas)",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "imported": 2,
+        "batchId": "cmxcfwpxf0000zsyu7lg48h79",
+        "cnpjAlfa": "11659774213564",
+        "cnpjBeta": "22659774213580"
+      }
+    },
+    {
+      "name": "empresa Alfa localizada (API ou PG)",
+      "ok": true,
+      "detail": {
+        "companyId": "cmxcfwpxp0002zsyu7fyyhy3e"
+      }
+    },
+    {
+      "name": "empresa revisada/aprovada na Central Scout",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "reviewStatus": "approved"
+      }
+    },
+    {
+      "name": "oportunidade criada a partir da empresa",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "opportunityId": "cmxcfwq01000gzsyuqadal5lz"
+      }
+    },
+    {
+      "name": "agent-task enfileirado (202)",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "jobId": "agent-task:665e351c-36e7-43cc-afa6-15208f548648"
+      }
+    },
+    {
+      "name": "agent-task processado pelo worker (fila compartilhada API↔worker)",
+      "ok": true
+    },
+    {
+      "name": "missão da oportunidade executada",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "missionStatus": "awaiting_approval"
+      }
+    },
+    {
+      "name": "oportunidade aguardando aprovação (stage awaiting_approval)",
+      "ok": true,
+      "detail": {
+        "stage": "awaiting_approval"
+      }
+    },
+    {
+      "name": "rascunho Beacon da missão existe",
+      "ok": true,
+      "detail": {
+        "draftId": "cmxcfwqkx0044zsyuoisv6uhg",
+        "draftStatus": "draft"
+      }
+    },
+    {
+      "name": "aprovação opportunity.outreach_review pendente",
+      "ok": true,
+      "detail": {
+        "approvalId": "cmxcfwqm2004vzsyur22j0wy6"
+      }
+    },
+    {
+      "name": "rascunho da missão aprovado por humano (approver)",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "oportunidade avança para followup_planned após aprovação",
+      "ok": true,
+      "detail": {
+        "stage": "followup_planned"
+      }
+    },
+    {
+      "name": "claim criado",
+      "ok": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "name": "claim aprovado (draft→review→approved)",
+      "ok": true,
+      "detail": {
+        "status": "approved"
+      }
+    },
+    {
+      "name": "template criado",
+      "ok": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "name": "template aprovado",
+      "ok": true,
+      "detail": {
+        "status": "approved"
+      }
+    },
+    {
+      "name": "rascunho Beacon criado (201)",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "draftId": "draft_3f530057-13f5-4eac-b9d5-ae412b7f1c33"
+      }
+    },
+    {
+      "name": "aprovação de mensagem solicitada",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "approvalId": "msgappr_4999d346-8326-4fe7-a7f4-4f0157bb213b"
+      }
+    },
+    {
+      "name": "aprovação humana: approved",
+      "ok": true,
+      "detail": {
+        "status": "approved"
+      }
+    },
+    {
+      "name": "dry-run de e-mail registrado (sent=false)",
+      "ok": true,
+      "detail": {
+        "status": "dry_run_recorded",
+        "sent": false
+      }
+    },
+    {
+      "name": "outreach-dispatch enfileirado (202)",
+      "ok": true,
+      "detail": {
+        "status": 202
+      }
+    },
+    {
+      "name": "worker processou outreach-dispatch: dry-run registrado (approval verificada no store compartilhado; sent=false)",
+      "ok": true
+    },
+    {
+      "name": "cadência criada (201)",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "cadenceId": "cmxcfwr4z005ozsyuy4q7557e"
+      }
+    },
+    {
+      "name": "cadência: rascunho (drafted)",
+      "ok": true,
+      "detail": {
+        "state": "drafted"
+      }
+    },
+    {
+      "name": "cadência: aprovada",
+      "ok": true,
+      "detail": {
+        "state": "approved"
+      }
+    },
+    {
+      "name": "follow-up agendado (scheduled)",
+      "ok": true,
+      "detail": {
+        "state": "scheduled",
+        "nextFollowUpAt": "2026-12-06T22:50:43.744Z"
+      }
+    },
+    {
+      "name": "follow-up disparado pelo worker (cadência → pending, novo ciclo)",
+      "ok": true
+    },
+    {
+      "name": "timeline registra followup_scheduled + followup_due",
+      "ok": true,
+      "detail": {
+        "kinds": [
+          "draft_created",
+          "draft_approved",
+          "followup_scheduled",
+          "followup_due"
+        ]
+      }
+    },
+    {
+      "name": "analytics/funnel reconcilia (ok=true, sem mismatches)",
+      "ok": true,
+      "detail": {
+        "reconciliation": {
+          "ok": true,
+          "mismatches": []
+        },
+        "funnel": "{\"workspaceId\":\"cmxcdzml60000zspbc8pou536\",\"generatedAt\":\"2026-12-06T22:55:43.805Z\",\"stages\":{\"imported\":4,\"reviewed\":2,\"approved\":2,\"promoted\":2,\"contacted\":0,\"responded\":0},\"conversions\":{\"importedToReviewed\":0.5,\"reviewedToApproved\":1,\"approvedToPromoted\":1,\"promotedToContacted\":0,\"contactedToRes",
+        "opportunitiesListed": 2
+      }
+    },
+    {
+      "name": "PostgreSQL contém os dados da jornada (API + worker, mesma base)",
+      "ok": true,
+      "detail": {
+        "importBatch": 1,
+        "companies": 2,
+        "opportunity": 1,
+        "mission": 1,
+        "cadence": 1,
+        "timeline": 4
+      }
+    },
+    {
+      "name": "dashboard de filas dedicadas responde com contagens reais",
+      "ok": true,
+      "detail": {
+        "queues": [
+          "import",
+          "ia",
+          "outreach"
+        ]
+      }
+    }
+  ],
+  "passed": 33,
+  "failed": 0
+}

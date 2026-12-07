@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFocusTrap } from "./a11y";
 import { api, setAuthToken, type CaptureInput, type SessionUser } from "./api";
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -155,10 +156,17 @@ export function CaptureModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  /* ABS07-T02: trap completo de foco (fecha P-A07-02) — Tab/Shift+Tab presos
+     no diálogo, Escape fecha, foco inicial no ✕ e retorno a quem abriu.
+     Antes: só Escape + foco inicial, sem trap (Tab escapava para a página). */
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useFocusTrap(isOpen, onClose, { initialFocusRef: closeRef });
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={dialogRef}
       className="modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -185,6 +193,7 @@ export function CaptureModal({
             className="modal-close-btn"
             onClick={onClose}
             aria-label="Fechar modal"
+            ref={closeRef}
           >
             ✕
           </button>
@@ -352,7 +361,8 @@ export function CaptureFormContent({ onDone }: { onDone?: () => void }) {
             <p className="privacy-desc subtitle-ice-cyan">
               Aviso de privacidade v1 (<code>lgpd-notice-v1</code>): seus dados são protegidos por
               persistência estrita e usados exclusivamente para responder a esta manifestação com
-              base em consentimento. Exclusão garantida sob demanda.
+              base em consentimento. Exclusão de dados sintéticos sob demanda (processo documentado,
+              em validação).
             </p>
           </div>
         </div>
@@ -480,8 +490,9 @@ export function PublicPortalView({
         </h1>
 
         <p className="hero-sales-subtitle subtitle-ice-cyan">
-          Conecte prospecção inteligente, qualificação preditiva com modelos de IA locais custo zero,
-          abordagens orientadas por claims validados e governança em um ecossistema executivo unificado.
+          Conecte prospecção inteligente, qualificação por rubrica ICP e modelos de IA locais de
+          custo zero (modo simulação), abordagens orientadas por claims validados e governança em
+          um ecossistema executivo unificado.
         </p>
 
         <div className="hero-ctas-wrap">
@@ -500,11 +511,13 @@ export function PublicPortalView({
         </div>
 
         <div className="hero-trust-bar">
-          <span className="trust-item">🔒 Isolamento Multi-tenant RLS</span>
+          {/* NEXUS N09/O-03: alegações do original reescritas com honestidade de estado —
+              RLS multi-tenant e "conformidade estrita LGPD" não foram auditados. */}
+          <span className="trust-item">🔒 Isolamento por workspace (loopback local)</span>
           <span className="trust-item">🤖 6 Agentes Especializados</span>
           <span className="trust-item">💰 IA com Custo R$ 0,00</span>
-          <span className="trust-item">🛡️ Conformidade Estrita LGPD</span>
-          <span className="trust-item">📊 EventStore Imutável</span>
+          <span className="trust-item">🛡️ LGPD: sintéticos e consentimento (em validação)</span>
+          <span className="trust-item">📊 Trilha de eventos auditável</span>
         </div>
       </section>
 
@@ -512,18 +525,19 @@ export function PublicPortalView({
       <section className="stats-strip-grid">
         <div className="stat-card">
           <div className="stat-number title-cyan">6</div>
-          <div className="stat-label title-iris">Agentes Autônomos Ativos</div>
-          <p className="stat-desc subtitle-ice-cyan">Scout, Meridian, Beacon, Relay, Pledge e Aegis em cooperação contínua.</p>
+          <div className="stat-label title-iris">Agentes Ativos (simulados)</div>
+          <p className="stat-desc subtitle-ice-cyan">Scout, Meridian, Beacon, Relay, Pledge e Aegis em cooperação supervisionada.</p>
         </div>
         <div className="stat-card">
           <div className="stat-number title-gold">R$ 0,00</div>
           <div className="stat-label title-gold">Custo de Inferência Externa</div>
-          <p className="stat-desc subtitle-warm-gold">Inferência local Ollama multithreaded na CPU com privacidade absoluta.</p>
+          <p className="stat-desc subtitle-warm-gold">Inferência local via Ollama na CPU; nenhum dado real sai do perímetro local.</p>
         </div>
         <div className="stat-card">
-          <div className="stat-number title-emerald">100%</div>
-          <div className="stat-label title-emerald">Auditabilidade e LGPD</div>
-          <p className="stat-desc subtitle-emerald">Ledger de auditoria append-only e isolamento rigoroso de dados sintéticos.</p>
+          {/* NEXUS N09/O-03: "100% Auditabilidade e LGPD" era alegação não auditada — removido o percentual. */}
+          <div className="stat-number title-emerald">Trilha</div>
+          <div className="stat-label title-emerald">Auditoria append-only (em validação)</div>
+          <p className="stat-desc subtitle-emerald">Ledger de auditoria append-only e isolamento de dados sintéticos — conformidade LGPD em validação, sem auditoria externa.</p>
         </div>
         <div className="stat-card">
           <div className="stat-number title-magenta">L0–L3</div>
@@ -577,15 +591,15 @@ export function PublicPortalView({
               </li>
               <li className="comparison-item">
                 <span className="comparison-icon">✅</span>
-                <span className="subtitle-ice-cyan">Diagnóstico preditivo Meridian com IA estruturada baseada em regras de ICP.</span>
+                <span className="subtitle-ice-cyan">Diagnóstico Meridian com rubrica ICP versionada e inferência simulada (sem credencial externa).</span>
               </li>
               <li className="comparison-item">
                 <span className="comparison-icon">✅</span>
-                <span className="subtitle-ice-cyan">Roteiros Beacon fundamentados em catálogo canônico de claims auditados.</span>
+                <span className="subtitle-ice-cyan">Roteiros Beacon ancorados em catálogo canônico de claims aprovados.</span>
               </li>
               <li className="comparison-item">
                 <span className="comparison-icon">✅</span>
-                <span className="subtitle-ice-cyan">Governança Aegis com orçamento R$ 0,00 e proteção nativa de privacidade.</span>
+                <span className="subtitle-ice-cyan">Governança Aegis com teto orçamentário de R$ 0,00 e bloqueio de envios no backend.</span>
               </li>
             </ul>
           </div>
@@ -637,8 +651,9 @@ export function PublicPortalView({
             <div className="pillar-icon-box">🛡️</div>
             <h3 className="title-emerald">4. Governança & Risco</h3>
             <p className="subtitle-emerald">
-              Aegis e Pledge garantem que nenhum envio ocorra sem autorização formal e que todo evento
-              seja registrado de forma indelével.
+              Aegis e Pledge bloqueiam envios sem autorização formal no backend (policy engine) e
+              registram eventos em trilha append-only — comportamento coberto por testes, sem
+              auditoria externa.
             </p>
           </div>
         </div>
@@ -665,7 +680,7 @@ export function PublicPortalView({
             <div className="agent-info">
               <h3 className="title-cyan">Scout</h3>
               <span className="agent-role-pill title-cyan">Inteligência de Mercado</span>
-              <p className="subtitle-ice-cyan">Importação em lote de empresas, higienização de bases e identificação de sinais comerciais.</p>
+              <p className="subtitle-ice-cyan">Importação em lote de empresas (CSV), deduplicação por CNPJ e identificação de sinais comerciais.</p>
             </div>
           </div>
 
@@ -734,8 +749,8 @@ export function PublicPortalView({
             Governança e Segurança Não Negociáveis
           </h2>
           <p className="subtitle-warm-gold">
-            Princípios invioláveis registrados no AGENTS.md que asseguram conformidade jurídica e
-            técnica sem precedentes.
+            Princípios registrados no AGENTS.md: loopback local, dados sintéticos e bloqueio de
+            envios externos.
           </p>
         </div>
 
@@ -747,8 +762,8 @@ export function PublicPortalView({
           </div>
           <div className="pillar-card">
             <div className="pillar-icon-box">🛡️</div>
-            <h3 className="title-cyan">Guarda LGPD Nativa</h3>
-            <p className="subtitle-ice-cyan">Nenhum dado real ou não sanitizado sai para provedores de nuvem: dados sintéticos controlados.</p>
+            <h3 className="title-cyan">Guarda de Dados (LGPD em validação)</h3>
+            <p className="subtitle-ice-cyan">Nenhum dado real sai para provedores de nuvem: só dados sintéticos controlados. Conformidade LGPD em validação, sem auditoria externa.</p>
           </div>
           <div className="pillar-card">
             <div className="pillar-icon-box">🚫</div>
@@ -777,10 +792,11 @@ export function PublicPortalView({
 
         <div className="faq-grid">
           <div className="faq-card">
-            <h3 className="title-cyan">Como o Birthub 360 garante custo R$ 0,00 de inteligência artificial?</h3>
+            <h3 className="title-cyan">Como o custo de IA externa fica em R$ 0,00?</h3>
             <p className="subtitle-ice-cyan">
-              A arquitetura prioriza modelos locais via Ollama (Qwen 2.5) rodando diretamente na infraestrutura
-              hospedeira, com adaptadores gratuitos em fallback ordenado e teto orçamentário configurado em R$ 0.
+              A arquitetura prioriza modelos locais via Ollama (modelo padrão qwen2.5:3b, quando o
+              serviço local está ativo), com fallback simulado e teto orçamentário configurado em
+              R$ 0 — nenhuma chamada paga é feita.
             </p>
           </div>
 
@@ -795,8 +811,10 @@ export function PublicPortalView({
           <div className="faq-card">
             <h3 className="title-gold">Como é tratada a privacidade de dados (LGPD)?</h3>
             <p className="subtitle-warm-gold">
-              Toda interação armazena o histórico formal de consentimento, versão do aviso de privacidade e
-              canais autorizados. Dados sensíveis nunca saem do perímetro local protegido.
+              Toda manifestação armazena o histórico de consentimento, a versão do aviso de
+              privacidade e os canais autorizados. Dados pessoais ficam no perímetro local; nenhum
+              dado real é enviado a provedores de nuvem. Conformidade LGPD em validação, sem
+              auditoria externa.
             </p>
           </div>
 
@@ -818,7 +836,7 @@ export function PublicPortalView({
         </h2>
         <p className="subtitle-ice-cyan">
           Descubra como o ecossistema Birthub 360 e os 6 agentes de IA podem acelerar a qualificação
-          e estruturar seu pipeline comercial com governança auditável.
+          e estruturar seu pipeline comercial com trilha de auditoria e aprovação humana.
         </p>
         <button
           type="button"
@@ -862,8 +880,8 @@ export function PublicPortalView({
               <div className="capture-highlight-item">
                 <span className="highlight-icon">🔒</span>
                 <div className="highlight-content">
-                  <strong className="title-cyan">Conformidade LGPD v1</strong>
-                  <p className="subtitle-ice-cyan">Armazenamento estrito e auditável com consentimento formal.</p>
+                  <strong className="title-cyan">LGPD v1 (em validação)</strong>
+                  <p className="subtitle-ice-cyan">Armazenamento com consentimento formal e trilha auditável — conformidade em validação.</p>
                 </div>
               </div>
 

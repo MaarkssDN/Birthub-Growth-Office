@@ -1,11 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAsync } from "./hooks";
 import { api, setAuthToken, type Approval, type AuditItem, type CatalogAgent, type EventItem, type SessionUser } from "./api";
-import { CaptureView, LoginView, CaptureModal, PublicPortalView } from "./views";
+import { CaptureModal, PublicPortalView } from "./views";
+import { loadPrefs, savePrefs } from "./prefs";
 import { CostsView, PipelineView, ScoutView } from "./scout";
 import { CommunicationView, IcpView, OfferCatalogView } from "./onda12-views";
 import { ReadinessView, ConsolidatedDossierView, PilotMetricsView } from "./onda13-views";
 import { AiProvidersView } from "./onda14-views";
+import { AnalyticsView, CadenceLgpdView } from "./onda21-views";
+import { EnrichmentView } from "./onda23-views";
 
 // Code-split: o escritório 3D (three.js) só carrega ao abrir a aba
 const OfficeView = lazy(() => import("./office/OfficeView").then((m) => ({ default: m.OfficeView })));
@@ -13,6 +16,9 @@ const OfficeView = lazy(() => import("./office/OfficeView").then((m) => ({ defau
 type Tab =
   | "capture"
   | "dashboard"
+  | "analytics"
+  | "cadence_lgpd"
+  | "enrichment"
   | "ai_providers"
   | "agents"
   | "leads"
@@ -31,10 +37,12 @@ type Tab =
   | "timeline"
   | "office";
 
-const PUBLIC_TABS: Tab[] = ["capture"];
 const TABS: { id: Tab; label: string }[] = [
   { id: "capture", label: "Captação" },
   { id: "dashboard", label: "Dashboard" },
+  { id: "analytics", label: "Analytics" },
+  { id: "cadence_lgpd", label: "Cadência / LGPD" },
+  { id: "enrichment", label: "Enriquecimento" },
   { id: "ai_providers", label: "Provedores IA" },
   { id: "dossier", label: "Ficha Consolidada" },
   { id: "readiness", label: "Prontidão Comercial" },
@@ -61,6 +69,8 @@ const STATE_LABEL: Record<string, string> = {
   speaking: "falando",
   success: "sucesso",
   error: "erro",
+  // NEXUS N09/O-02: último run negado pela política (guarda esperada, não falha do agente).
+  blocked: "bloqueado pela política",
 };
 
 const STATUS_BADGE: Record<string, string> = {
@@ -174,6 +184,8 @@ function Dashboard({ onRunDemo, running }: { onRunDemo: () => void; running: boo
                     <td>{STATE_LABEL[a.visual.state] ?? a.visual.state}</td>
                     <td>
                       {a.visual.awaitingApproval && <span className="badge magenta">aguardando aprovação</span>}{" "}
+                      {/* NEXUS N09/O-02: bloqueio de política esperado — não é erro do agente. */}
+                      {a.visual.policyBlocked && <span className="badge gold">bloqueio esperado</span>}{" "}
                       {a.visual.simulated && <span className="badge gold">simulado</span>}
                     </td>
                   </tr>
@@ -238,6 +250,8 @@ function AgentsView() {
             <div className="agent-state">
               <span className="badge cyan">{STATE_LABEL[a.visual.state]}</span>
               {a.visual.awaitingApproval && <span className="badge magenta">aguardando aprovação</span>}
+              {/* NEXUS N09/O-02: bloqueio de política esperado — não é erro do agente. */}
+              {a.visual.policyBlocked && <span className="badge gold">bloqueio esperado</span>}
               <span className="badge gold">simulado</span>
             </div>
           </div>
@@ -357,10 +371,12 @@ function MissionsView() {
 }
 
 function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "rejected", reason?: string) => Promise<void> }) {
-  const [statusFilter, setStatusFilter] = useState<string>("pending");
-  const [actionFilter, setActionFilter] = useState<string>("");
+  // NEXUS N09-T06: filtros persistem entre sessões (localStorage bgo-prefs-v1).
+  const [statusFilter, setStatusFilter] = useState<string>(() => loadPrefs().approvalsStatus);
+  const [actionFilter, setActionFilter] = useState<string>(() => loadPrefs().approvalsAction);
   const [decisionReason, setDecisionReason] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [decideError, setDecideError] = useState<string | null>(null);
   const [reqAction, setReqAction] = useState("external.activity_request");
   const [reqScope, setReqScope] = useState("calendar:followup_meeting");
   const [reqReason, setReqReason] = useState("Agendamento de atividade externa de follow-up comercial");
@@ -373,6 +389,7 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
 
   const decide = async (a: Approval, d: "approved" | "rejected") => {
     setBusy(a.id);
+    setDecideError(null);
     try {
       const reason =
         decisionReason[a.id]?.trim() ||
@@ -381,10 +398,23 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
           : "Rejeitado na Central de Aprovações");
       await onDecide(a.id, d, reason);
       approvals.reload();
+    } catch (e) {
+      // NEXUS N09-T04: 403 (papel sem permissão) vira mensagem explícita, não falha silenciosa.
+      const msg = (e as Error).message;
+      setDecideError(
+        /role|não pode|insuficiente|permissão/i.test(msg)
+          ? `Acesso negado (403): ${msg}`
+          : `Erro ao registrar decisão: ${msg}`,
+      );
     } finally {
       setBusy(null);
     }
   };
+
+  // NEXUS N09-T06: persiste filtros ao mudar.
+  useEffect(() => {
+    savePrefs({ ...loadPrefs(), approvalsStatus: statusFilter, approvalsAction: actionFilter });
+  }, [statusFilter, actionFilter]);
 
   const submitSupervisedRequest = async () => {
     setReqMsg(null);
@@ -414,6 +444,7 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <select
             data-testid="approvals-filter-status"
+            aria-label="Filtrar aprovações por status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -424,6 +455,7 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
           </select>
           <select
             data-testid="approvals-filter-action"
+            aria-label="Filtrar aprovações por tipo de ação"
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
           >
@@ -437,6 +469,12 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
             <option value="budget.limit_override">Exceção de Limite de Orçamento</option>
           </select>
         </div>
+
+        {decideError && (
+          <p role="alert" style={{ color: "var(--danger)", marginBottom: 12 }}>
+            {decideError}
+          </p>
+        )}
 
         <div className="table-wrap">
           <table data-testid="approvals-table">
@@ -489,6 +527,7 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
                       <div style={{ display: "grid", gap: 6 }}>
                         <input
                           placeholder="Observação / motivo da decisão"
+                          aria-label="Observação ou motivo da decisão"
                           data-testid={`approval-reason-${a.id}`}
                           value={decisionReason[a.id] ?? ""}
                           onChange={(e) => setDecisionReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
@@ -529,6 +568,7 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <select
             data-testid="approval-req-action"
+            aria-label="Tipo de ação da solicitação de supervisão"
             value={reqAction}
             onChange={(e) => setReqAction(e.target.value)}
           >
@@ -539,12 +579,14 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
           </select>
           <input
             data-testid="approval-req-scope"
+            aria-label="Escopo da solicitação"
             placeholder="Escopo (ex.: calendar:followup)"
             value={reqScope}
             onChange={(e) => setReqScope(e.target.value)}
           />
           <input
             data-testid="approval-req-reason"
+            aria-label="Contexto e motivo da solicitação"
             placeholder="Contexto e motivo da solicitação"
             value={reqReason}
             onChange={(e) => setReqReason(e.target.value)}
@@ -566,7 +608,18 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
 
 function CatalogView() {
   const catalog = useAsync(() => api.catalog());
-  const [filter, setFilter] = useState<"all" | "active" | "pillar" | "commercial" | "channel" | "supervision">("all");
+  // NEXUS N09-T06: filtro do catálogo persiste entre sessões.
+  const [filter, setFilter] = useState<"all" | "active" | "pillar" | "commercial" | "channel" | "supervision">(() => {
+    const saved = loadPrefs().catalogFilter;
+    return (["all", "active", "pillar", "commercial", "channel", "supervision"] as const).includes(
+      saved as "all" | "active" | "pillar" | "commercial" | "channel" | "supervision",
+    )
+      ? (saved as "all" | "active" | "pillar" | "commercial" | "channel" | "supervision")
+      : "all";
+  });
+  useEffect(() => {
+    savePrefs({ ...loadPrefs(), catalogFilter: filter });
+  }, [filter]);
   const agents = (catalog.data?.agents ?? []).filter((a: CatalogAgent) => {
     if (filter === "all") return true;
     if (filter === "active") return a.active;
@@ -680,15 +733,132 @@ function TimelineView() {
   );
 }
 
+const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
+
+/**
+ * NEXUS N09-T02 — deep-link por hash (`#/dashboard`, `#/approvals`,
+ * `#/pipeline/<id>`). Âncoras do portal público (`#solucao`, `#acesso`…)
+ * NÃO começam com `#/` e seguem funcionando como âncoras de seção.
+ */
+function parseHash(): { tab: Tab | null; pipelineOppId: string | null; unknown: string | null } {
+  const h = window.location.hash;
+  if (!h.startsWith("#/")) return { tab: null, pipelineOppId: null, unknown: null };
+  const parts = h.slice(2).split("/").filter(Boolean);
+  const first = parts[0] ?? "";
+  if (TAB_IDS.has(first)) {
+    return {
+      tab: first as Tab,
+      pipelineOppId: first === "pipeline" && parts[1] ? parts[1] : null,
+      unknown: null,
+    };
+  }
+  return { tab: null, pipelineOppId: null, unknown: first };
+}
+
+/** NEXUS N09-T03 — trilha de navegação (Início / Seção [/ oportunidade]). */
+function Breadcrumbs({ tab, pipelineOppId }: { tab: Tab; pipelineOppId: string | null }) {
+  const label = TABS.find((t) => t.id === tab)?.label ?? tab;
+  return (
+    <nav aria-label="breadcrumb" style={{ marginBottom: 12, fontSize: 12 }}>
+      <span className="muted">Início</span>
+      <span className="muted" aria-hidden="true"> / </span>
+      <span>{label}</span>
+      {tab === "pipeline" && pipelineOppId && (
+        <>
+          <span className="muted" aria-hidden="true"> / </span>
+          <span className="mono muted">{pipelineOppId.slice(0, 8)}…</span>
+        </>
+      )}
+    </nav>
+  );
+}
+
+/** NEXUS N09-T04 — página 404 para hash/aba desconhecida. */
+function NotFoundView({ tab, onHome }: { tab: string; onHome: () => void }) {
+  return (
+    <Section title="Página não encontrada (404)">
+      <p className="muted">
+        A seção <span className="mono">#{tab}</span> não existe neste escritório. O link pode
+        estar desatualizado — nenhuma ação foi executada.
+      </p>
+      <button className="btn" onClick={onHome}>
+        Voltar ao Dashboard
+      </button>
+    </Section>
+  );
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [pipelineOppId, setPipelineOppId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [isCaptureModalOpen, setIsCaptureModalOpen] = useState(false);
+  // ABS07-T03 (P-A07-03): menu hambúrguer mobile — o nav com 19 botões
+  // fazia wrap em 2–3 linhas em 390 px; em ≤768 px ele colapsa atrás do
+  // botão ☰ e abre como coluna. Escape fecha; trocar de aba fecha.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+  // NEXUS N09-T02/T04: aba desconhecida vinda do hash (404).
+  const [unknownTab, setUnknownTab] = useState<string | null>(null);
 
   const [user, setUser] = useState<SessionUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+
+  // NEXUS N09-T02: aplica o hash na carga e em mudanças (deep-link).
+  useEffect(() => {
+    const apply = () => {
+      const p = parseHash();
+      if (p.tab) {
+        setUnknownTab(null);
+        if (p.pipelineOppId) setPipelineOppId(p.pipelineOppId);
+        setTab(p.tab);
+      } else if (p.unknown) {
+        setUnknownTab(p.unknown);
+      }
+    };
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+  }, []);
+
+  // NEXUS N09-T02: sincroniza o hash com a aba (replaceState: sem histórico extra, sem rolagem).
+  useEffect(() => {
+    if (!user) return;
+    const target = tab === "pipeline" && pipelineOppId ? `#/pipeline/${pipelineOppId}` : `#/${tab}`;
+    if (window.location.hash !== target) window.history.replaceState(null, "", target);
+  }, [tab, pipelineOppId, user]);
+
+  // NEXUS N09-T04: 401 — token expirado/inválido derruba a sessão com aviso explícito.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setUser(null);
+      setNotice("Sessão expirada (401) — faça login novamente para continuar.");
+    };
+    window.addEventListener("bgo:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("bgo:unauthorized", onUnauthorized);
+  }, []);
+
+  // ABS07-T02: foco na navegação entre telas/rotas — ao trocar de aba, o
+  // foco vai para <main> (tabIndex=-1, fora da ordem de Tab), para que
+  // leitores de tela anunciem a nova seção em vez de ficarem na aba antiga.
+  // A primeira renderização é ignorada (não rouba o foco na carga inicial).
+  const mainRef = useRef<HTMLElement | null>(null);
+  const firstTabRender = useRef(true);
+  useEffect(() => {
+    if (firstTabRender.current) {
+      firstTabRender.current = false;
+      return;
+    }
+    mainRef.current?.focus();
+  }, [tab, pipelineOppId, unknownTab]);
 
   useEffect(() => {
     api
@@ -735,6 +905,10 @@ export default function App() {
 
   return (
     <div className="layout">
+      {/* AURORA A07: skip link para teclado (estilo em styles.css). */}
+      <a className="skip-link" href="#main">
+        Pular para o conteúdo
+      </a>
       <header className="topbar">
         <div className="brand">
           Birthub <span className="go">Growth</span> <span className="enlouq">Office</span>
@@ -748,10 +922,30 @@ export default function App() {
             </button>
           </span>
         )}
-        <nav className="nav" aria-label="Seções">
+        <button
+          type="button"
+          className="btn secondary small nav-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="sections-nav"
+          aria-label={menuOpen ? "Fechar menu de seções" : "Abrir menu de seções"}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          {menuOpen ? "✕ Menu" : "☰ Menu"}
+        </button>
+        <nav id="sections-nav" className={menuOpen ? "nav open" : "nav"} aria-label="Seções">
           {user ? (
             TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+              <button
+                key={t.id}
+                className={tab === t.id ? "active" : ""}
+                /* AURORA A07: estado da aba exposto a leitores de tela. */
+                aria-current={tab === t.id ? "page" : undefined}
+                onClick={() => {
+                  setUnknownTab(null);
+                  setMenuOpen(false);
+                  setTab(t.id);
+                }}
+              >
                 {t.label}
               </button>
             ))
@@ -778,12 +972,13 @@ export default function App() {
           </div>
         )}
       </header>
-      <main>
+      <main id="main" ref={mainRef} tabIndex={-1}>
         {notice && (
-          <div className="card" style={{ borderColor: "var(--cyan)", marginBottom: 16 }}>
+          <div className="card" role="status" style={{ borderColor: "var(--cyan)", marginBottom: 16 }}>
             {notice}
           </div>
         )}
+        {user && <Breadcrumbs tab={tab} pipelineOppId={pipelineOppId} />}
         {authChecked && !user ? (
           <PublicPortalView
             onLogin={(u) => {
@@ -793,7 +988,16 @@ export default function App() {
           />
         ) : (
           <>
-            {tab === "capture" && (
+            {user && unknownTab && (
+              <NotFoundView
+                tab={unknownTab}
+                onHome={() => {
+                  setUnknownTab(null);
+                  setTab("dashboard");
+                }}
+              />
+            )}
+            {user && !unknownTab && tab === "capture" && (
               <PublicPortalView
                 onLogin={(u) => {
                   setUser(u);
@@ -801,24 +1005,27 @@ export default function App() {
                 }}
               />
             )}
-            {user && tab === "dashboard" && <Dashboard onRunDemo={runDemo} running={running} />}
-            {user && tab === "ai_providers" && <AiProvidersView />}
-            {user && tab === "dossier" && <ConsolidatedDossierView />}
-            {user && tab === "readiness" && <ReadinessView />}
-            {user && tab === "pilot_metrics" && <PilotMetricsView />}
-            {user && tab === "scout" && <ScoutView onOpenPipeline={openPipeline} />}
-            {user && tab === "pipeline" && <PipelineView initialOpportunityId={pipelineOppId} />}
-            {user && tab === "icp" && <IcpView />}
-            {user && tab === "communication" && <CommunicationView />}
-            {user && tab === "offers" && <OfferCatalogView />}
-            {user && tab === "agents" && <AgentsView />}
-            {user && tab === "leads" && <LeadsView />}
-            {user && tab === "missions" && <MissionsView />}
-            {user && tab === "approvals" && <ApprovalsView onDecide={decide} />}
-            {user && tab === "costs" && <CostsView />}
-            {user && tab === "catalog" && <CatalogView />}
-            {user && tab === "timeline" && <TimelineView />}
-            {user && tab === "office" && (
+            {user && !unknownTab && tab === "dashboard" && <Dashboard onRunDemo={runDemo} running={running} />}
+            {user && !unknownTab && tab === "analytics" && <AnalyticsView />}
+            {user && !unknownTab && tab === "cadence_lgpd" && <CadenceLgpdView />}
+            {user && !unknownTab && tab === "enrichment" && <EnrichmentView />}
+            {user && !unknownTab && tab === "ai_providers" && <AiProvidersView />}
+            {user && !unknownTab && tab === "dossier" && <ConsolidatedDossierView />}
+            {user && !unknownTab && tab === "readiness" && <ReadinessView />}
+            {user && !unknownTab && tab === "pilot_metrics" && <PilotMetricsView />}
+            {user && !unknownTab && tab === "scout" && <ScoutView onOpenPipeline={openPipeline} />}
+            {user && !unknownTab && tab === "pipeline" && <PipelineView initialOpportunityId={pipelineOppId} />}
+            {user && !unknownTab && tab === "icp" && <IcpView />}
+            {user && !unknownTab && tab === "communication" && <CommunicationView />}
+            {user && !unknownTab && tab === "offers" && <OfferCatalogView />}
+            {user && !unknownTab && tab === "agents" && <AgentsView />}
+            {user && !unknownTab && tab === "leads" && <LeadsView />}
+            {user && !unknownTab && tab === "missions" && <MissionsView />}
+            {user && !unknownTab && tab === "approvals" && <ApprovalsView onDecide={decide} />}
+            {user && !unknownTab && tab === "costs" && <CostsView />}
+            {user && !unknownTab && tab === "catalog" && <CatalogView />}
+            {user && !unknownTab && tab === "timeline" && <TimelineView />}
+            {user && !unknownTab && tab === "office" && (
               <Suspense fallback={<div className="card muted">Carregando escritório 3D…</div>}>
                 <OfficeView onOpenScout={() => setTab("scout")} onOpenPipeline={openPipeline} />
               </Suspense>

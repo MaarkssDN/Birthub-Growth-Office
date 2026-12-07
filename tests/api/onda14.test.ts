@@ -29,7 +29,7 @@ describe("Onda 14 — Ativação de IA Real Multiprovedor — Prioridade Gratuit
     expect(body.providers.length).toBe(7);
 
     // Verifica presença dos provedores prioritários
-    const providerIds = body.providers.map((p: any) => p.id);
+    const providerIds = body.providers.map((p: { id: string }) => p.id);
     expect(providerIds).toContain("ollama");
     expect(providerIds).toContain("groq");
     expect(providerIds).toContain("gemini");

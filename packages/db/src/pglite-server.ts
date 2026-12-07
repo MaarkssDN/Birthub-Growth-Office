@@ -13,8 +13,28 @@ import { fileURLToPath } from "node:url";
 export const PGLITE_HOST = "127.0.0.1";
 export const PGLITE_PORT = 5437;
 export const PGLITE_DATABASE = "birthub_growth_office_dev";
+
+/**
+ * Diretório do módulo-fonte, funcionando nos dois jeitos de rodar o BGO:
+ * - dev (tsx, ESM): `import.meta.url` aponta o arquivo-fonte;
+ * - produção (bundle esbuild CJS, `dist/index.cjs`): `import.meta.url` é
+ *   indefinido no shim do esbuild — usa-se `__dirname` (o bundle).
+ * A matemática relativa é a mesma nos dois casos: daqui, 3 níveis acima é a
+ * raiz do monorepo (packages/db/src → raiz; apps/api/dist → raiz).
+ */
+export function moduleDir(): string {
+  try {
+    const u = (import.meta as unknown as { url?: unknown } | undefined)?.url;
+    if (typeof u === "string" && u.length > 0) return dirname(fileURLToPath(u));
+  } catch {
+    // cai para __dirname abaixo
+  }
+  if (typeof __dirname === "string" && __dirname.length > 0) return __dirname;
+  return process.cwd();
+}
+
 // dataDir sempre na raiz do monorepo, independente do cwd do processo
-const here = dirname(fileURLToPath(import.meta.url));
+const here = moduleDir();
 export const DEFAULT_DATA_DIR = resolve(here, "..", "..", "..", "var", "pglite");
 
 export interface PgliteHandle {

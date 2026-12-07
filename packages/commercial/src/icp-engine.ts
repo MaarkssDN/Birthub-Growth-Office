@@ -9,12 +9,7 @@
  * 5. Toda nova versão ou alteração de regras requer aprovação humana prévia para ativação.
  */
 
-import type {
-  CommercialIcpProfile,
-  IcpInclusionRule,
-  IcpExclusionRule,
-  IcpWeights,
-} from "@bgo/contracts";
+import type { CommercialIcpProfile } from "@bgo/contracts";
 
 export interface CompanyEvaluationSubject {
   cnpj: string;

@@ -1,0 +1,10 @@
+ABS07-T01 — controles sem nome acessível (método A07)
+  apps/web/src/scout.tsx | total: 27 | sem nome: 0 | excluído por desenho: 0
+  apps/web/src/onda12-views.tsx | total: 16 | sem nome: 0 | excluído por desenho: 0
+  apps/web/src/onda13-views.tsx | total: 2 | sem nome: 0 | excluído por desenho: 0
+  apps/web/src/onda14-views.tsx | total: 6 | sem nome: 0 | excluído por desenho: 0
+  apps/web/src/views.tsx | total: 10 | sem nome: 0 | excluído por desenho: 1
+  apps/web/src/App.tsx | total: 6 | sem nome: 0 | excluído por desenho: 0
+TOTAL sem nome: 0 (de 67 controles)
+Excluídos por desenho (honeypot tabIndex=-1, fora da tela):
+  apps/web/src/views.tsx:417 <input>

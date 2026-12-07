@@ -83,17 +83,55 @@ export class PrismaStore implements StorePort {
     await this.loadChannelPermissions();
   }
 
-  /** Semeia usuários admin e permissões de canal de forma idempotente. */
+  /** Semeia usuários admin e permissões de canal de forma idempotente.
+   * GENESIS G02: a senha inicial NUNCA é impressa em log. Se BGO_ADMIN_PASSWORD
+   * não estiver definida e o owner ainda não existir, uma senha aleatória é
+   * gerada e gravada em arquivo local com permissão 0600
+   * (BGO_ADMIN_PASSWORD_FILE ou <repo>/var/bgo-admin-initial-password.txt);
+   * o log informa apenas o caminho do arquivo. Defina BGO_ADMIN_PASSWORD para
+   * fixar a senha e evitar a geração. `var/` já está no .gitignore.
+   *
+   * ABS08-T01 (I-ABS07-PW): o arquivo NÃO é gravado quando o seed roda num
+   * banco efêmero/de teste. Antes, qualquer `PrismaStore.init()` contra um
+   * PGlite efêmero sem BGO_ADMIN_PASSWORD reescrevia
+   * `var/bgo-admin-initial-password.txt` com uma senha válida só no banco
+   * efêmero — e invalidava a senha do owner no banco real (o login passava a
+   * dar 401 após rodar a suíte). A senha continua sendo gerada e criada no
+   * banco efêmero (o teste funciona); só o arquivo não é tocado. Regra:
+   * gravar o arquivo somente fora de runtime de teste (vitest define
+   * VITEST=true; NODE_ENV=test), salvo caminho explícito via
+   * BGO_ADMIN_PASSWORD_FILE (intenção expressa do operador, que prevalece). */
   private async seedStaticData(): Promise<void> {
     const { hashPassword } = await import("@bgo/commercial");
     const { randomBytes } = await import("node:crypto");
-    const ownerPass = process.env.BGO_ADMIN_PASSWORD ?? `bgo-${randomBytes(9).toString("base64url")}`;
-    if (!process.env.BGO_ADMIN_PASSWORD) {
-      console.log(`[bgo-db] senha inicial gerada para owner@bgo.local / approver@bgo.local: ${ownerPass} (defina BGO_ADMIN_PASSWORD para fixar)`);
-    }
-    const ownerHash = await hashPassword(ownerPass);
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
     const existing = await this.prisma.user.findUnique({ where: { email: "owner@bgo.local" } });
     if (!existing) {
+      let ownerPass = process.env.BGO_ADMIN_PASSWORD;
+      if (!ownerPass) {
+        ownerPass = `bgo-${randomBytes(9).toString("base64url")}`;
+        // ABS08-T01 (I-ABS07-PW): não gravar o arquivo em banco efêmero/de teste.
+        const isTestRuntime = process.env.VITEST === "true" || process.env.NODE_ENV === "test";
+        const explicitFile = process.env.BGO_ADMIN_PASSWORD_FILE;
+        if (explicitFile || !isTestRuntime) {
+          const { moduleDir } = await import("./pglite-server");
+          const here = moduleDir();
+          const file =
+            explicitFile ??
+            resolve(here, "..", "..", "..", "var", "bgo-admin-initial-password.txt");
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, `owner@bgo.local\n${ownerPass}\n`, { mode: 0o600 });
+          console.log(
+            `[bgo-db] senha inicial gerada para owner@bgo.local / approver@bgo.local e gravada em ${file} (0600; apague após definir BGO_ADMIN_PASSWORD)`,
+          );
+        } else {
+          console.log(
+            "[bgo-db] senha inicial gerada para owner@bgo.local / approver@bgo.local em banco efêmero/de teste — arquivo NÃO gravado (I-ABS07-PW; defina BGO_ADMIN_PASSWORD_FILE para gravar)",
+          );
+        }
+      }
+      const ownerHash = await hashPassword(ownerPass);
       await this.prisma.user.create({
         data: {
           workspaceId: this.workspace.id,
@@ -142,7 +180,11 @@ export class PrismaStore implements StorePort {
   }
 
   async getUser(id: string): Promise<UserAccount | undefined> {
-    const u = await this.prisma.user.findUnique({ where: { id } });
+    // ABS04 (Onda 22): antes o lookup por id era global — um usuário de
+    // outro workspace resolvia aqui. (findUserByEmail continua global por
+    // desenho do schema: User.email é @unique — limitação pré-existente
+    // registrada no relatório da T03, sem mudança de schema nesta onda.)
+    const u = await this.prisma.user.findFirst({ where: { id, workspaceId: this.workspace.id } });
     return u ? this.toUser(u) : undefined;
   }
 
@@ -311,6 +353,16 @@ export class PrismaStore implements StorePort {
   async updateLead(id: string, patch: Partial<Lead>): Promise<Lead> {
     const { provenance, consent, privacy, ...rest } = patch;
     const data: Record<string, unknown> = { ...rest };
+    // ABS03 (LGPD): `undefined` EXPLÍCITO num campo anulável significa
+    // "limpar" (anonimização) — o Prisma ignora undefined por padrão, o que
+    // faria a exclusão do titular falhar silenciosamente no Postgres. O
+    // store em memória (spread) já tem essa semântica; aqui ela é igualada.
+    const NULLABLE_LEAD_FIELDS = ["sourceUrl", "name", "email", "phone", "company", "interest", "dedupKey", "suppressedAt"];
+    for (const key of Object.keys(rest)) {
+      if (rest[key as keyof typeof rest] === undefined && NULLABLE_LEAD_FIELDS.includes(key)) {
+        data[key] = null;
+      }
+    }
     if (provenance !== undefined) data.provenance = asJson(provenance);
     if (consent !== undefined) data.consent = asJson(consent);
     if (privacy !== undefined) data.privacy = asJson(privacy);

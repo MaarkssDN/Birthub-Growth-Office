@@ -86,7 +86,7 @@ describe("Onda 13 / Fase 05 & 06 — Ficha Consolidada e Métricas do Piloto (G1
   });
 
   it("G180: gera painel de métricas do piloto com estrita honestidade de estado (0 reuniões fictícias)", async () => {
-    const { store, companies, opportunities, icpStore, offerCatalog } = setup();
+    const { store, companies, opportunities } = setup();
 
     const metrics = await getPilotMetrics(store, {
       opportunities,

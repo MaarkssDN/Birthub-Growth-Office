@@ -1,0 +1,6 @@
+apps/web/src/scout.tsx | fora de <label>: 25 | sem nome acessivel: 25
+apps/web/src/onda12-views.tsx | fora de <label>: 16 | sem nome acessivel: 16
+apps/web/src/onda13-views.tsx | fora de <label>: 2 | sem nome acessivel: 2
+apps/web/src/onda14-views.tsx | fora de <label>: 6 | sem nome acessivel: 6
+apps/web/src/views.tsx | fora de <label>: 1 | sem nome acessivel: 1
+apps/web/src/App.tsx | fora de <label>: 6 | sem nome acessivel: 0

@@ -20,17 +20,15 @@ import {
   DEFAULT_LIMITS,
 } from "./types";
 import { PROMPTS, MockDeterministicProvider } from "./providers/mock";
-import { OllamaProvider } from "./providers/ollama";
-import { GroqProvider } from "./providers/groq";
-import { GeminiProvider } from "./providers/gemini";
-import { OpenRouterProvider } from "./providers/openrouter";
-import { CloudflareProvider } from "./providers/cloudflare";
-import { XaiProvider } from "./providers/xai";
-import { AiRouter, HOST_HARDWARE_INFO } from "./router";
+import { AiRouter } from "./router";
 
 export * from "./types";
 export * from "./router";
 export * from "./meridian";
+export * from "./prompts";
+export * from "./embeddings";
+export * from "./benchmark";
+export * from "./evaluation";
 export { PROMPTS, MockDeterministicProvider } from "./providers/mock";
 export { OllamaProvider } from "./providers/ollama";
 export { GroqProvider } from "./providers/groq";

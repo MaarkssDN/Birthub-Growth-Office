@@ -1,3 +1,37 @@
+/* NEXUS N09-T01: fontes auto-hospedadas (AURORA A01 — woff2 em
+   apps/web/public/fonts/, antes baixados mas nunca ligados ao CSS).
+   Sem CDN externa: os arquivos são servidos pelo próprio Vite (loopback).
+   Inter/Sora são variáveis (font-weight em faixa); Plex Mono é estática
+   (400/600). font-display: swap evita bloqueio de renderização. */
+@font-face {
+  font-family: "Sora";
+  src: url("/fonts/sora-var.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibmplexmono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibmplexmono-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --cyan: #00D4FF;
   --cyan-glow: rgba(0, 212, 255, 0.25);
@@ -17,9 +51,18 @@
   --border-iris: rgba(139, 125, 255, 0.3);
   --text: #CBD5E1;
   --text-muted: #94A3B8;
-  --text-dim: #64748B;
+  --text-dim: #8A9BB5;
   --danger: #FF4D6D;
   --success: #10B981;
+  /* AURORA A05: aliases definidos — antes usados sem definição em :root
+     (var(--muted)/--line/--panel caíam em fallback ou herança; var(--accent),
+     var(--border) e var(--green) usados em onda12-views.tsx não existiam). */
+  --muted: #94A3B8;
+  --line: #232a3a;
+  --panel: #10131c;
+  --green: #10B981;
+  --accent: #FFC107;
+  --border: rgba(255, 255, 255, 0.08);
   --radius: 12px;
   --radius-lg: 16px;
   --radius-xl: 22px;
@@ -179,9 +222,13 @@ code, .mono { font-family: "IBM Plex Mono", "JetBrains Mono", monospace; font-si
 
 main { flex: 1; padding: 24px; max-width: 1400px; width: 100%; margin: 0 auto; }
 .grid { display: grid; gap: 20px; }
-.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
-.grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.grid.cols-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+/* NEXUS N09-T05 (FAIL 320px da A01): minmax fixo (340px) estourava o grid
+   quando o conteúdo era menor que o mínimo — o grid forçava 340px num
+   viewport de 320px (scrollWidth 352). min(Xpx, 100%) mantém o mínimo em
+   telas largas e colapsa para 1 coluna em telas estreitas. */
+.grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.grid.cols-4 { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
 
 /* ---- Cards Impeccable ---- */
 .card {
@@ -222,7 +269,34 @@ input:focus, select:focus, textarea:focus {
   background: rgba(16, 20, 32, 0.95);
 }
 input::placeholder, textarea::placeholder {
-  color: #64748B;
+  /* AURORA A05: #64748B tinha 3.99:1 sobre o fundo do input; #8A9BB5 tem 6.72:1. */
+  color: var(--text-dim);
+}
+
+/* ABS07-T03 (P-A07-01): as classes .input (onda14), .input-field e
+   .select-input (onda12) eram usadas no JSX mas NÃO existiam no CSS —
+   os controles caíam só no estilo global de input/select/textarea acima.
+   A definição abaixo dá a elas o mesmo tratamento do seletor global,
+   para que a classe passe a ter efeito real. */
+.input,
+.input-field,
+.select-input {
+  background: rgba(13, 16, 26, 0.88);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-family: inherit;
+  width: 100%;
+  outline: none;
+}
+.input:focus,
+.input-field:focus,
+.select-input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.2);
+  background: rgba(16, 20, 32, 0.95);
 }
 
 .form-field {
@@ -309,13 +383,15 @@ input::placeholder, textarea::placeholder {
   color: #FFFFFF;
 }
 .btn.cta-modal-btn {
-  background: linear-gradient(135deg, #8B7DFF 0%, #6366F1 100%);
+  /* AURORA A05: gradiente anterior #8B7DFF→#6366F1 com texto branco tinha
+     3.24:1 / 4.47:1 (WCAG AA exige 4.5:1); #7C3AED→#4F46E5 tem 5.70:1 / 6.29:1. */
+  background: linear-gradient(135deg, #7C3AED 0%, #4F46E5 100%);
   color: #FFFFFF;
-  box-shadow: 0 4px 18px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 18px rgba(79, 70, 229, 0.35);
   font-weight: 700;
 }
 .btn.cta-modal-btn:hover:not(:disabled) {
-  box-shadow: 0 6px 24px rgba(99, 102, 241, 0.5);
+  box-shadow: 0 6px 24px rgba(79, 70, 229, 0.5);
   filter: brightness(1.1);
 }
 .btn.cta-gold-btn {
@@ -339,6 +415,53 @@ input::placeholder, textarea::placeholder {
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn.small { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+/* AURORA A05: .btn.danger era usado em App.tsx (Rejeitar) mas não existia —
+   o botão caía no gradiente ciano padrão. Texto #FFA3B5: 9.58:1 sobre o card. */
+.btn.danger {
+  background: rgba(255, 77, 109, 0.16);
+  color: #FFA3B5;
+  border: 1px solid rgba(255, 77, 109, 0.45);
+  box-shadow: none;
+}
+.btn.danger:hover:not(:disabled) {
+  background: rgba(255, 77, 109, 0.26);
+  border-color: var(--danger);
+  color: #FFC2CD;
+  box-shadow: none;
+}
+
+/* AURORA A07: foco visível global (antes só .nav button e .btn tinham
+   :focus-visible; inputs usavam só box-shadow de :focus, modal-close e
+   channel-chips não tinham nada). */
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* AURORA A07: skip link — visível só ao receber foco por teclado. */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 200;
+  background: var(--surface-alt);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 700;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 12px;
+  text-decoration: none;
+}
+
+/* ABS07-T02: <main> recebe foco por script na troca de aba (tabIndex=-1,
+   fora da ordem de Tab) — sem contorno, pois não é um controle interativo. */
+#main:focus {
+  outline: none;
+}
 
 /* -------------------------------------------------------------------------- */
 /* SALES LANDING PAGE (Modelo Birthub 360)                                   */
@@ -422,7 +545,7 @@ input::placeholder, textarea::placeholder {
 /* Stats Strip */
 .stats-strip-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 18px;
   margin: 20px 0;
 }
@@ -453,7 +576,7 @@ input::placeholder, textarea::placeholder {
 /* Problem vs Solution */
 .comparison-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 24px;
 }
 .comparison-card {
@@ -488,7 +611,7 @@ input::placeholder, textarea::placeholder {
 /* 4 Pillars */
 .pillars-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 20px;
 }
 .pillar-card {
@@ -525,7 +648,7 @@ input::placeholder, textarea::placeholder {
 /* 6 Autonomous Agents */
 .agents-showcase-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 20px;
 }
 .agent-showcase-card {
@@ -617,7 +740,7 @@ input::placeholder, textarea::placeholder {
 /* Dual Portal / Access Cards */
 .portal-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 24px;
   align-items: stretch;
   margin-top: 30px;
@@ -926,6 +1049,13 @@ input::placeholder, textarea::placeholder {
 
 .office-wrap { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
 .office-stage { position: relative; border: 1px solid var(--line, #232a3a); border-radius: 14px; overflow: hidden; background: #0a0c12; min-height: 480px; }
+/* AURORA A08 (D-A08-01): o Canvas do R3F tem height:100% do pai — com o
+   .office-stage tendo só min-height (altura indefinida), o canvas caía
+   para a altura padrão de 150px e a cena aparecia como uma faixa fina no
+   topo, com os bonequinhos invisíveis. Defeito herdado do original
+   (visível até em docs/onda-03/evidencias/office-3d-inicial.png). O wrapper
+   de altura definida resolve; o fallback sem WebGL continua com min-height. */
+.office-canvas-wrap { height: 480px; }
 .office-stage canvas { display: block; }
 .office-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
 .office-hud .btn { pointer-events: auto; }
@@ -956,15 +1086,27 @@ input::placeholder, textarea::placeholder {
 @media (max-width: 900px) {
   .office-wrap { grid-template-columns: 1fr; }
   .office-stage { min-height: 340px; }
+  .office-canvas-wrap { height: 340px; }
   .office-panel { order: 2; }
 }
+/* ABS07-T03 (P-A07-03): menu hambúrguer — em desktop o botão fica oculto
+   e o nav é sempre visível; em ≤768 px o nav colapsa e só abre (.open)
+   pelo botão ☰, como coluna de largura total. */
+.nav-toggle { display: none; }
 @media (max-width: 768px) {
   main { padding: 12px; }
-  .topbar { padding: 12px 16px; }
+  .topbar { padding: 12px 16px; flex-wrap: wrap; }
   .hero-sales-title { font-size: 2rem; }
   .hero-sales-subtitle { font-size: 1.05rem; }
   .landing-section-header h2 { font-size: 1.5rem; }
   .comparison-grid { grid-template-columns: 1fr; }
   .portal-cards-grid { grid-template-columns: 1fr; }
-  .nav { margin-left: 0; }
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+  }
+  .nav { display: none; flex-basis: 100%; margin-left: 0; flex-direction: column; align-items: stretch; }
+  .nav.open { display: flex; }
+  .nav.open button, .nav.open a { justify-content: flex-start; width: 100%; }
 }

@@ -30,6 +30,8 @@ import {
 import { evaluateCompanyIcp, DEFAULT_COMMERCIAL_ICP_PROFILE } from "./icp-engine";
 import { validateDraftClaims, CANONICAL_OFFER_ITEMS, type OfferCatalogStorePort } from "./offer-catalog";
 import type { IcpStorePort } from "./icp-store";
+import type { OpportunityMemoryStorePort, MemoryContext } from "./opportunity-memory";
+import { agentTask, type AgentTaskResult, type AiGateway } from "@bgo/ai";
 
 export interface DemoFlowResult {
   correlationId: string;
@@ -67,6 +69,21 @@ export interface OpportunityMissionResult {
     inferences: string[];
     recommendations: string[];
   };
+  /**
+   * Onda 16 (ABS02): resultados de agentTask executados dentro dos steps
+   * (Scout/Beacon/Pledge). Ausente quando a missão roda sem aiGateway
+   * (caminho determinístico legado). Cada entrada carrega simulated,
+   * promptKey/promptVersion, provider/model e memoryVersion (Onda 28).
+   */
+  agentTasks?: {
+    scout?: AgentTaskResult;
+    beacon?: AgentTaskResult;
+    pledge?: AgentTaskResult;
+  };
+  /** Versão da memória comercial usada na missão (Onda 28; 0 = sem memória). */
+  memoryVersion?: number;
+  /** Origem do texto do rascunho: agent-task (Beacon) ou template determinístico. */
+  draftSource?: "agent-task" | "deterministic-template";
   duplicate: boolean;
 }
 
@@ -416,6 +433,80 @@ export async function runDemoFlow(
 }
 
 /**
+ * Onda 16 (ABS02): executa um agentTask dentro de um step de missão.
+ * - Sem aiGateway: retorna undefined (caminho determinístico legado).
+ * - Com gateway: chama agentTask com prompt versionado por tipo de missão,
+ *   emite `mission.agent_task_completed.v1` (visível no escritório 3D) e
+ *   registra a interação na memória comercial (Onda 28).
+ * - Falha do agentTask NUNCA derruba a missão: retorna resultado com
+ *   ok=false e o chamador usa o caminho determinístico (fallback registrado).
+ */
+async function runMissionAgentTask(
+  store: StorePort,
+  deps: { aiGateway?: AiGateway; memoryStore?: OpportunityMemoryStorePort },
+  input: {
+    agentId: "scout" | "beacon" | "pledge";
+    missionId: string;
+    correlationId: string;
+    opportunityId: string;
+    taskInput: Record<string, unknown>;
+    memoryContext?: MemoryContext;
+  },
+): Promise<AgentTaskResult | undefined> {
+  if (!deps.aiGateway) return undefined;
+  let result: AgentTaskResult;
+  try {
+    result = await agentTask(deps.aiGateway, {
+      agentId: input.agentId,
+      input: input.taskInput,
+      missionId: input.missionId,
+      correlationId: input.correlationId,
+      missionType: "opportunity-prospecting",
+      ...(input.memoryContext && input.memoryContext.interactionCount > 0
+        ? { memoryContext: { text: input.memoryContext.text, version: input.memoryContext.version } }
+        : {}),
+    });
+  } catch (e) {
+    result = {
+      ok: false,
+      simulated: true,
+      agentId: input.agentId,
+      provider: "none",
+      model: "none",
+      promptKey: `${input.agentId}.unknown`,
+      promptVersion: "unversioned",
+      missionType: "opportunity-prospecting",
+      fallbackUsed: false,
+      rejectedReason: e instanceof Error ? e.message : "agentTask lançou exceção",
+    };
+  }
+  emit(store, "mission.agent_task_completed.v1", input.correlationId, {
+    missionId: input.missionId,
+    agentId: input.agentId,
+    promptKey: result.promptKey,
+    promptVersion: result.promptVersion,
+    simulated: result.simulated,
+    provider: result.provider,
+    ok: result.ok,
+    ...(result.memoryVersion !== undefined ? { memoryVersion: result.memoryVersion } : {}),
+  }, { missionId: input.missionId, agentId: input.agentId });
+  if (deps.memoryStore) {
+    try {
+      await deps.memoryStore.append(input.opportunityId, {
+        agentId: input.agentId,
+        kind: "agent-task",
+        text: `agentTask ${result.promptKey} (${result.promptVersion}) provider=${result.provider} simulated=${result.simulated} ok=${result.ok}` +
+          (result.parsed ? ` resultado=${JSON.stringify(result.parsed).slice(0, 300)}` : result.output ? ` saída=${result.output.slice(0, 300)}` : ""),
+        correlationId: input.correlationId,
+      });
+    } catch {
+      // memória nunca derruba a missão
+    }
+  }
+  return result;
+}
+
+/**
  * Onda 11 (Fase 03 / G135): Orquestração integrada dos 6 agentes para uma
  * Oportunidade comercial criada a partir de uma Empresa aprovada na Central Scout.
  *
@@ -428,6 +519,10 @@ export async function runOpportunityMission(
     opportunities: OpportunityStorePort;
     icpStore?: IcpStorePort;
     offerCatalog?: OfferCatalogStorePort;
+    /** Onda 16: sem ele, os steps usam o caminho determinístico legado. */
+    aiGateway?: AiGateway;
+    /** Onda 28: memória comercial por oportunidade (opcional). */
+    memoryStore?: OpportunityMemoryStorePort;
     diagnoseHook?: (input: {
       missionId: string;
       correlationId: string;
@@ -681,6 +776,23 @@ export async function runOpportunityMission(
 
   // 3. SCOUT — Investigação de Contas: recupera dossiê e evidências da importação
   const coHistory = await companies.companyHistory(company.id);
+  // Onda 16: Scout chama agentTask dentro do step (prompt versionado por missão).
+  const scoutTask = await runMissionAgentTask(store, deps, {
+    agentId: "scout",
+    missionId: mission.id,
+    correlationId,
+    opportunityId: opp.id,
+    taskInput: {
+      company: company.razaoSocial,
+      cnpj: company.cnpj,
+      cnae: company.cnae ?? null,
+      porte: company.porte ?? null,
+      municipio: company.municipio ?? null,
+      uf: company.uf ?? null,
+      fonte: company.fonte,
+      icpScore: company.score,
+    },
+  });
   const scoutOutput = {
     companyId: company.id,
     cnpj: company.cnpj,
@@ -705,14 +817,45 @@ export async function runOpportunityMission(
     agentId: "scout",
     correlationId,
     runInput: { companyId: company.id, cnpj: company.cnpj, batchId: company.batchId ?? null },
-    runOutput: scoutOutput,
+    runOutput: {
+      ...scoutOutput,
+      ...(scoutTask
+        ? {
+            agentTask: {
+              promptKey: scoutTask.promptKey,
+              promptVersion: scoutTask.promptVersion,
+              provider: scoutTask.provider,
+              model: scoutTask.model,
+              simulated: scoutTask.simulated,
+              ok: scoutTask.ok,
+              fallbackUsed: scoutTask.fallbackUsed,
+              parsed: scoutTask.parsed ?? null,
+            },
+          }
+        : {}),
+    },
     steps: [
       {
         tool: "research.web",
         action: "gather_dossier",
         inputRef: `company:${company.id}`,
         outputRef: `dossier:${company.cnpj}`,
-        decision: { fonte: company.fonte, batchId: company.batchId ?? null, evidencesCount: company.reasons.length },
+        decision: {
+          fonte: company.fonte,
+          batchId: company.batchId ?? null,
+          evidencesCount: company.reasons.length,
+          ...(scoutTask
+            ? {
+                agentTask: {
+                  promptKey: scoutTask.promptKey,
+                  promptVersion: scoutTask.promptVersion,
+                  simulated: scoutTask.simulated,
+                  provider: scoutTask.provider,
+                  ok: scoutTask.ok,
+                },
+              }
+            : {}),
+        },
       },
       {
         tool: "research.web",
@@ -876,13 +1019,37 @@ export async function runOpportunityMission(
     },
   });
 
+  // Onda 16/28: Beacon chama agentTask dentro do step, com memória rolante.
+  let memoryBeforeBeacon: MemoryContext | undefined;
+  if (deps.memoryStore) {
+    try {
+      memoryBeforeBeacon = await deps.memoryStore.getContext(currentOpp.id);
+    } catch {
+      // sem memória: segue sem contexto
+    }
+  }
+  const beaconTask = await runMissionAgentTask(store, deps, {
+    agentId: "beacon",
+    missionId: mission.id,
+    correlationId,
+    opportunityId: currentOpp.id,
+    taskInput: {
+      lead: company.nomeFantasia ?? company.razaoSocial,
+      company: company.razaoSocial,
+      cnpj: company.cnpj,
+      claims: claimIds,
+      icpScore: effectiveScore,
+    },
+    ...(memoryBeforeBeacon ? { memoryContext: memoryBeforeBeacon } : {}),
+  });
+
   const localInfo = [company.municipio, company.uf].filter(Boolean).join("/");
   const fitSummary = company.reasons.length > 0 ? company.reasons.join(", ") : "cadastro corporativo B2B verificado";
   const gapNotice =
     company.gaps.length > 0
       ? `Pontos a confirmar na descoberta: ${company.gaps.join(", ")}.`
       : "Dados cadastrais completos no dossiê inicial.";
-  const draftText =
+  const deterministicDraftText =
     `Proposta de Abordagem Institucional — ${company.razaoSocial} (CNPJ ${company.cnpj}${localInfo ? ` · ${localInfo}` : ""})\n\n` +
     `Olá, equipe comercial/diretoria da ${company.nomeFantasia ?? company.razaoSocial}.\n` +
     `Identificamos sua empresa em nossa análise de prospecção B2B (${fitSummary}) e gostaríamos de apresentar o Birthub 360°, ` +
@@ -890,6 +1057,11 @@ export async function runOpportunityMission(
     `${gapNotice}\n\n` +
     `[Governança BGO: Rascunho vinculado exclusivamente aos claims aprovados (${claimIds.join(", ")}). ` +
     `Preços, SLA e módulos específicos permanecem PENDENTE_DE_VALIDACAO. Nenhum envio externo automático é realizado.]`;
+  // Onda 16: quando o agentTask do Beacon retorna texto válido, ele é o
+  // rascunho; senão, o template determinístico (fallback registrado).
+  const beaconTaskUsable = Boolean(beaconTask?.ok && beaconTask.output && !beaconTask.rejectedReason);
+  const draftText = beaconTaskUsable ? (beaconTask!.output as string) : deterministicDraftText;
+  const draftSource: "agent-task" | "deterministic-template" = beaconTaskUsable ? "agent-task" : "deterministic-template";
 
   const beaconRun = await runAgent(store, {
     missionId: mission.id,
@@ -907,6 +1079,21 @@ export async function runOpportunityMission(
       externalSendAllowed: externalSendPolicy.allowed,
       externalSendBlockedReason: externalSendPolicy.reason,
       draftLength: draftText.length,
+      draftSource,
+      ...(beaconTask
+        ? {
+            agentTask: {
+              promptKey: beaconTask.promptKey,
+              promptVersion: beaconTask.promptVersion,
+              provider: beaconTask.provider,
+              model: beaconTask.model,
+              simulated: beaconTask.simulated,
+              ok: beaconTask.ok,
+              fallbackUsed: beaconTask.fallbackUsed,
+              ...(beaconTask.memoryVersion !== undefined ? { memoryVersion: beaconTask.memoryVersion } : {}),
+            },
+          }
+        : {}),
     },
     steps: [
       {
@@ -918,6 +1105,19 @@ export async function runOpportunityMission(
           claimRefs: claimIds,
           externalSendBlocked: !externalSendPolicy.allowed,
           externalSendBlockedReason: externalSendPolicy.reason,
+          draftSource,
+          ...(beaconTask
+            ? {
+                agentTask: {
+                  promptKey: beaconTask.promptKey,
+                  promptVersion: beaconTask.promptVersion,
+                  simulated: beaconTask.simulated,
+                  provider: beaconTask.provider,
+                  ok: beaconTask.ok,
+                  ...(beaconTask.memoryVersion !== undefined ? { memoryVersion: beaconTask.memoryVersion } : {}),
+                },
+              }
+            : {}),
         },
       },
     ],
@@ -967,6 +1167,29 @@ export async function runOpportunityMission(
     dependsOn: [taskPledge.id],
   });
 
+  // Onda 16/28: Pledge chama agentTask dentro do step, com memória rolante.
+  let memoryBeforePledge: MemoryContext | undefined;
+  if (deps.memoryStore) {
+    try {
+      memoryBeforePledge = await deps.memoryStore.getContext(currentOpp.id);
+    } catch {
+      // sem memória: segue sem contexto
+    }
+  }
+  const pledgeTask = await runMissionAgentTask(store, deps, {
+    agentId: "pledge",
+    missionId: mission.id,
+    correlationId,
+    opportunityId: currentOpp.id,
+    taskInput: {
+      lead: company.nomeFantasia ?? company.razaoSocial,
+      stage: "outreach_drafted",
+      draftId: draft.id,
+      priority: recommendedPriority,
+    },
+    ...(memoryBeforePledge ? { memoryContext: memoryBeforePledge } : {}),
+  });
+
   const pledgeOutput = {
     followupTaskId: followupTask.id,
     responsible: "user:approver",
@@ -976,6 +1199,23 @@ export async function runOpportunityMission(
       "Validar canal institucional autorizado (nenhum contato pessoal fictício)",
       "Registrar acompanhamento comercial em 7 dias após aprovação",
     ],
+    ...(pledgeTask?.parsed && typeof pledgeTask.parsed.commitment === "string"
+      ? { agentCommitment: pledgeTask.parsed.commitment }
+      : {}),
+    ...(pledgeTask
+      ? {
+          agentTask: {
+            promptKey: pledgeTask.promptKey,
+            promptVersion: pledgeTask.promptVersion,
+            provider: pledgeTask.provider,
+            model: pledgeTask.model,
+            simulated: pledgeTask.simulated,
+            ok: pledgeTask.ok,
+            fallbackUsed: pledgeTask.fallbackUsed,
+            ...(pledgeTask.memoryVersion !== undefined ? { memoryVersion: pledgeTask.memoryVersion } : {}),
+          },
+        }
+      : {}),
   };
 
   const pledgeRun = await runAgent(store, {
@@ -994,7 +1234,22 @@ export async function runOpportunityMission(
         action: "create_followup_plan",
         inputRef: `draft:${draft.id}`,
         outputRef: `task:${followupTask.id}`,
-        decision: { responsible: "user:approver", dueAt },
+        decision: {
+          responsible: "user:approver",
+          dueAt,
+          ...(pledgeTask
+            ? {
+                agentTask: {
+                  promptKey: pledgeTask.promptKey,
+                  promptVersion: pledgeTask.promptVersion,
+                  simulated: pledgeTask.simulated,
+                  provider: pledgeTask.provider,
+                  ok: pledgeTask.ok,
+                  ...(pledgeTask.memoryVersion !== undefined ? { memoryVersion: pledgeTask.memoryVersion } : {}),
+                },
+              }
+            : {}),
+        },
       },
     ],
   });
@@ -1059,6 +1314,16 @@ export async function runOpportunityMission(
     draftId: draft.id,
   });
 
+  // Onda 28: versão final da memória usada nesta missão (0 = sem memória).
+  let memoryVersion = 0;
+  if (deps.memoryStore) {
+    try {
+      memoryVersion = (await deps.memoryStore.get(currentOpp.id))?.version ?? 0;
+    } catch {
+      memoryVersion = 0;
+    }
+  }
+
   return {
     correlationId,
     opportunity: currentOpp,
@@ -1081,6 +1346,17 @@ export async function runOpportunityMission(
       version: activeIcp.version,
     },
     structuredOutput,
+    ...(scoutTask || beaconTask || pledgeTask
+      ? {
+          agentTasks: {
+            ...(scoutTask ? { scout: scoutTask } : {}),
+            ...(beaconTask ? { beacon: beaconTask } : {}),
+            ...(pledgeTask ? { pledge: pledgeTask } : {}),
+          },
+        }
+      : {}),
+    memoryVersion,
+    draftSource,
     duplicate: false,
   };
 }
@@ -1465,6 +1741,7 @@ export async function onboardVoluntaryLead(
     approvedBy: actor,
     justification: `Lead voluntário (${lead.name ?? lead.id}) com consentimento registrado. Interesse: ${lead.interest ?? "Apresentação e proposta"}`,
     correlationId,
+    leadId: lead.id,
   });
 
   const opp = promoResult.opportunity;

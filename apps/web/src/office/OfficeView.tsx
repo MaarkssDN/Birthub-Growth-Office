@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { Section } from "../views";
-import { api, type Persona } from "../api";
+import { api } from "../api";
 import { useAsync } from "../hooks";
 import { useOfficeEvents } from "./useOfficeEvents";
 import { OfficeScene } from "./Office3D";
-import type { AgentColors } from "./characters";
+import { AGENT_COLORS, type AgentColors } from "./characterModel";
 
 const STATE_LABEL: Record<string, string> = {
   idle: "ocioso",
@@ -24,15 +24,9 @@ function webglAvailable(): boolean {
   }
 }
 
-const FALLBACK_COLORS: Record<string, AgentColors> = {
-  aegis: { primary: "#ffc107", secondary: "#b8860b", accent: "#ffe08a" },
-  relay: { primary: "#00d4ff", secondary: "#0891b2", accent: "#7dd3fc" },
-  scout: { primary: "#38bdf8", secondary: "#0369a1", accent: "#93c5fd" },
-  meridian: { primary: "#a78bfa", secondary: "#6d28d9", accent: "#c4b5fd" },
-  beacon: { primary: "#ff2d9b", secondary: "#be185d", accent: "#f9a8d4" },
-  pledge: { primary: "#34d399", secondary: "#047857", accent: "#a7f3d0" },
-};
-
+/* AURORA A05: FALLBACK_COLORS removido — a fonte única é AGENT_COLORS
+   (characterModel.ts), que espelha o catálogo canônico. Antes o fallback
+   divergia do GLB e do catálogo para os 6 agentes. */
 export function OfficeView({
   onOpenScout,
   onOpenPipeline,
@@ -40,7 +34,6 @@ export function OfficeView({
   onOpenScout?: () => void;
   onOpenPipeline?: (opportunityId?: string) => void;
 }) {
-  const catalog = useAsync(() => api.catalog());
   const agents = useAsync(() => api.agents());
   const { events, agents: agentVisuals, live } = useOfficeEvents();
   const [selected, setSelected] = useState<string | null>(null);
@@ -48,15 +41,12 @@ export function OfficeView({
   const [notice, setNotice] = useState<string | null>(null);
   const [gl] = useState(webglAvailable);
 
-  const colorsByAgent = useMemo(() => {
-    const map: Record<string, AgentColors> = { ...FALLBACK_COLORS };
-    for (const p of (catalog.data?.personas ?? []) as Persona[]) {
-      if (p.id in FALLBACK_COLORS) {
-        map[p.id] = { primary: p.colors.primary, secondary: p.colors.secondary, accent: p.colors.accent };
-      }
-    }
-    return map;
-  }, [catalog.data]);
+  /* AURORA A05: fonte única de cor — AGENT_COLORS (characterModel.ts),
+     que espelha o catálogo canônico. O antigo override por catálogo em
+     runtime foi removido: ele reintroduzia a divergência GLB × fallback
+     sempre que o catálogo mudasse. A igualdade AGENT_COLORS == catálogo é
+     travada por teste (tests/unit/aurora-design-system.test.ts). */
+  const colorsByAgent: Record<string, AgentColors> = AGENT_COLORS;
 
   const visualMap = useMemo(
     () => Object.fromEntries(agentVisuals.map((a) => [a.id, a.visual])),
@@ -91,13 +81,15 @@ export function OfficeView({
       <div className="office-wrap">
         <div className="office-stage">
           {gl ? (
-            <OfficeScene
-              colorsByAgent={colorsByAgent}
-              agentVisuals={visualMap}
-              selectedAgent={selected ?? undefined}
-              onSelectAgent={setSelected}
-              selectedMission={selVisual?.correlationId?.slice(0, 8)}
-            />
+            <div className="office-canvas-wrap">
+              <OfficeScene
+                colorsByAgent={colorsByAgent}
+                agentVisuals={visualMap}
+                selectedAgent={selected ?? undefined}
+                onSelectAgent={setSelected}
+                selectedMission={selVisual?.correlationId?.slice(0, 8)}
+              />
+            </div>
           ) : (
             <div className="office-nogl">
               <b>WebGL indisponível neste dispositivo</b>
@@ -111,7 +103,7 @@ export function OfficeView({
               {running ? "Executando…" : "▶ Executar missão demo"}
             </button>
           </div>
-          {notice && <div className="office-notice">{notice}</div>}
+          {notice && <div className="office-notice" role="status">{notice}</div>}
         </div>
 
         <aside className="office-panel">

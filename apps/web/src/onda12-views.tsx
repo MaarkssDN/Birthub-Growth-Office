@@ -1,15 +1,24 @@
 import React, { useState, useEffect } from "react";
-import { api } from "./api";
+import { useFocusTrap } from "./a11y";
+import { api, type IcpComparison, type SandboxDispatchResult } from "./api";
+import type {
+  CommercialDraft,
+  CommercialIcpHistory,
+  CommercialIcpProfile,
+  CommercialOfferItem,
+  CommunicationDispatch,
+  IcpExclusionRule,
+} from "@bgo/contracts";
 
 // =========================================================================
 // 1. ICP DINÂMICO E VERSIONADO (Onda 12 / Fase 02)
 // =========================================================================
 
 export function IcpView() {
-  const [profiles, setProfiles] = useState<any[]>([]);
-  const [activeProfile, setActiveProfile] = useState<any>(null);
-  const [selectedProfile, setSelectedProfile] = useState<any>(null);
-  const [profileHistory, setProfileHistory] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<CommercialIcpProfile[]>([]);
+  const [activeProfile, setActiveProfile] = useState<CommercialIcpProfile | null>(null);
+  const [selectedProfile, setSelectedProfile] = useState<CommercialIcpProfile | null>(null);
+  const [profileHistory, setProfileHistory] = useState<CommercialIcpHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -28,7 +37,15 @@ export function IcpView() {
   const [compareModal, setCompareModal] = useState(false);
   const [compProfileA, setCompProfileA] = useState("");
   const [compProfileB, setCompProfileB] = useState("");
-  const [compResult, setCompResult] = useState<any>(null);
+  const [compResult, setCompResult] = useState<IcpComparison | null>(null);
+
+  // ABS07-T02: trap de foco nos dois modais desta view (Escape fecha,
+  // Tab preso no diálogo, foco devolvido a quem abriu).
+  const newProfileModalRef = useFocusTrap(showNewModal, () => setShowNewModal(false));
+  const compareModalRef = useFocusTrap(compareModal, () => {
+    setCompareModal(false);
+    setCompResult(null);
+  });
 
   const loadData = async () => {
     setLoading(true);
@@ -39,8 +56,9 @@ export function IcpView() {
       ]);
       setProfiles(listRes.profiles);
       setActiveProfile(activeRes);
-      if (listRes.profiles[0] && !selectedProfile) {
-        selectProfile(listRes.profiles[0]);
+      const firstProfile = listRes.profiles[0];
+      if (firstProfile && !selectedProfile) {
+        selectProfile(firstProfile);
       }
     } catch (e) {
       setNotice(`Erro ao carregar perfis de ICP: ${(e as Error).message}`);
@@ -53,7 +71,7 @@ export function IcpView() {
     loadData();
   }, [statusFilter]);
 
-  const selectProfile = async (p: any) => {
+  const selectProfile = async (p: CommercialIcpProfile) => {
     setSelectedProfile(p);
     try {
       const detail = await api.getIcpProfile(p.id);
@@ -129,9 +147,11 @@ export function IcpView() {
             className="btn secondary"
             onClick={() => {
               setCompareModal(true);
-              if (profiles.length >= 2) {
-                setCompProfileA(profiles[0].id);
-                setCompProfileB(profiles[1].id);
+              const firstProfile = profiles[0];
+              const secondProfile = profiles[1];
+              if (profiles.length >= 2 && firstProfile && secondProfile) {
+                setCompProfileA(firstProfile.id);
+                setCompProfileB(secondProfile.id);
               }
             }}
           >
@@ -188,6 +208,7 @@ export function IcpView() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
             <h4>Perfis Registrados ({profiles.length})</h4>
             <select
+              aria-label="Filtrar perfis de ICP por status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="select-input"
@@ -296,7 +317,7 @@ export function IcpView() {
             <div style={{ margin: "16px 0" }}>
               <strong>Regras de Exclusão Automática:</strong>
               <ul style={{ margin: "4px 0", paddingLeft: "20px", fontSize: "13px" }}>
-                {selectedProfile.exclusions?.map((exc: any) => (
+                {selectedProfile.exclusions?.map((exc: IcpExclusionRule) => (
                   <li key={exc.id}><strong>{exc.name}</strong>: {exc.reason}</li>
                 ))}
               </ul>
@@ -323,14 +344,15 @@ export function IcpView() {
 
       {/* Modal: Novo Perfil / Nova Versão */}
       {showNewModal && (
-        <div className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+        <div ref={newProfileModalRef} role="dialog" aria-modal="true" aria-labelledby="icp-new-modal-title" className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
           <div className="card modal-card" style={{ width: "520px", maxHeight: "90vh", overflowY: "auto" }}>
-            <h3>{isVersionMode ? `Criar Versão ${selectedProfile.version + 1} de ${selectedProfile.name}` : "Criar Novo Perfil de ICP"}</h3>
+            <h3 id="icp-new-modal-title">{isVersionMode && selectedProfile ? `Criar Versão ${selectedProfile.version + 1} de ${selectedProfile.name}` : "Criar Novo Perfil de ICP"}</h3>
             <form onSubmit={handleCreate}>
               {!isVersionMode && (
                 <>
-                  <label>Nome do Perfil</label>
+                  <label htmlFor="icp-form-name">Nome do Perfil</label>
                   <input
+                    id="icp-form-name"
                     type="text"
                     required
                     value={formName}
@@ -338,8 +360,9 @@ export function IcpView() {
                     placeholder="Ex: SaaS e Fintechs B2B"
                     className="input-field"
                   />
-                  <label>Descrição</label>
+                  <label htmlFor="icp-form-desc">Descrição</label>
                   <textarea
+                    id="icp-form-desc"
                     value={formDesc}
                     onChange={(e) => setFormDesc(e.target.value)}
                     placeholder="Objetivo comercial deste perfil..."
@@ -348,32 +371,36 @@ export function IcpView() {
                 </>
               )}
 
-              <label>CNAEs Prioritários (separados por vírgula)</label>
+              <label htmlFor="icp-form-cnaes">CNAEs Prioritários (separados por vírgula)</label>
               <input
+                id="icp-form-cnaes"
                 type="text"
                 value={formCnaes}
                 onChange={(e) => setFormCnaes(e.target.value)}
                 className="input-field"
               />
 
-              <label>Portes Alvo</label>
+              <label htmlFor="icp-form-sizes">Portes Alvo</label>
               <input
+                id="icp-form-sizes"
                 type="text"
                 value={formSizes}
                 onChange={(e) => setFormSizes(e.target.value)}
                 className="input-field"
               />
 
-              <label>Estados / Regiões (UFs)</label>
+              <label htmlFor="icp-form-ufs">Estados / Regiões (UFs)</label>
               <input
+                id="icp-form-ufs"
                 type="text"
                 value={formUfs}
                 onChange={(e) => setFormUfs(e.target.value)}
                 className="input-field"
               />
 
-              <label>Justificativa da Versão / Regras</label>
+              <label htmlFor="icp-form-change-reason">Justificativa da Versão / Regras</label>
               <input
+                id="icp-form-change-reason"
                 type="text"
                 required
                 value={formChangeReason}
@@ -393,21 +420,21 @@ export function IcpView() {
 
       {/* Modal: Comparação de Versões */}
       {compareModal && (
-        <div className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+        <div ref={compareModalRef} role="dialog" aria-modal="true" aria-labelledby="icp-compare-modal-title" className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
           <div className="card modal-card" style={{ width: "600px", maxHeight: "90vh", overflowY: "auto" }}>
-            <h3>Comparador de Versões de ICP</h3>
+            <h3 id="icp-compare-modal-title">Comparador de Versões de ICP</h3>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", margin: "12px 0" }}>
               <div>
-                <label>Perfil A</label>
-                <select value={compProfileA} onChange={(e) => setCompProfileA(e.target.value)} className="select-input">
+                <label htmlFor="icp-compare-a">Perfil A</label>
+                <select id="icp-compare-a" value={compProfileA} onChange={(e) => setCompProfileA(e.target.value)} className="select-input">
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} (v{p.version})</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label>Perfil B</label>
-                <select value={compProfileB} onChange={(e) => setCompProfileB(e.target.value)} className="select-input">
+                <label htmlFor="icp-compare-b">Perfil B</label>
+                <select id="icp-compare-b" value={compProfileB} onChange={(e) => setCompProfileB(e.target.value)} className="select-input">
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} (v{p.version})</option>
                   ))}
@@ -462,12 +489,12 @@ export function IcpView() {
 // =========================================================================
 
 export function CommunicationView() {
-  const [drafts, setDrafts] = useState<any[]>([]);
-  const [dispatches, setDispatches] = useState<any[]>([]);
-  const [selectedDraft, setSelectedDraft] = useState<any>(null);
+  const [drafts, setDrafts] = useState<CommercialDraft[]>([]);
+  const [dispatches, setDispatches] = useState<CommunicationDispatch[]>([]);
+  const [selectedDraft, setSelectedDraft] = useState<CommercialDraft | null>(null);
   const [scenario, setScenario] = useState<string>("success");
   const [customRecipient, setCustomRecipient] = useState<string>("contato@empresa-sintetica.com.br");
-  const [simulationResult, setSimulationResult] = useState<any>(null);
+  const [simulationResult, setSimulationResult] = useState<SandboxDispatchResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -480,8 +507,9 @@ export function CommunicationView() {
       ]);
       setDrafts(draftsRes.drafts);
       setDispatches(dispatchesRes.dispatches);
-      if (draftsRes.drafts[0] && !selectedDraft) {
-        setSelectedDraft(draftsRes.drafts[0]);
+      const firstDraft = draftsRes.drafts[0];
+      if (firstDraft && !selectedDraft) {
+        setSelectedDraft(firstDraft);
       }
     } catch (e) {
       setNotice(`Erro ao carregar dados de comunicação: ${(e as Error).message}`);
@@ -499,7 +527,7 @@ export function CommunicationView() {
     try {
       const res = await api.dispatchCommunicationSandbox({
         draftId: selectedDraft.id,
-        opportunityId: selectedDraft.opportunityId,
+        ...(selectedDraft.opportunityId ? { opportunityId: selectedDraft.opportunityId } : {}),
         channel: selectedDraft.channel,
         recipient: customRecipient,
         subject: selectedDraft.subject || `Proposta Comercial — ${selectedDraft.companyId}`,
@@ -594,8 +622,9 @@ export function CommunicationView() {
             <div style={{ borderTop: "1px solid var(--border)", paddingTop: "14px", marginTop: "14px" }}>
               <h5>Simulador de Disparo (Sandbox)</h5>
               <div style={{ margin: "8px 0" }}>
-                <label>Destinatário de Teste (Sintético)</label>
+                <label htmlFor="icp-sim-recipient">Destinatário de Teste (Sintético)</label>
                 <input
+                  id="icp-sim-recipient"
                   type="text"
                   value={customRecipient}
                   onChange={(e) => setCustomRecipient(e.target.value)}
@@ -605,8 +634,8 @@ export function CommunicationView() {
               </div>
 
               <div style={{ margin: "8px 0" }}>
-                <label>Cenário de Teste / Falha</label>
-                <select value={scenario} onChange={(e) => setScenario(e.target.value)} className="select-input" style={{ width: "100%" }}>
+                <label htmlFor="icp-sim-scenario">Cenário de Teste / Falha</label>
+                <select id="icp-sim-scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} className="select-input" style={{ width: "100%" }}>
                   <option value="success">Sucesso Simulado (Entrega mock normal)</option>
                   <option value="network_timeout">Falha de Timeout de Rede (Simulado)</option>
                   <option value="bounce">Falha de Rejeição / Bounce (Simulado)</option>
@@ -690,7 +719,7 @@ export function CommunicationView() {
 // =========================================================================
 
 export function OfferCatalogView() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<CommercialOfferItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -700,6 +729,10 @@ export function OfferCatalogView() {
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
   const [newEvidence, setNewEvidence] = useState("");
+
+  // ABS07-T02: trap de foco no modal desta view (Escape fecha, Tab preso
+  // no diálogo, foco devolvido a quem abriu).
+  const newClaimModalRef = useFocusTrap(newModal, () => setNewModal(false));
 
   const loadData = async () => {
     setLoading(true);
@@ -776,7 +809,7 @@ export function OfferCatalogView() {
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
           <h4>Itens do Catálogo ({items.length})</h4>
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="select-input">
+          <select aria-label="Filtrar itens do catálogo por categoria" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="select-input">
             <option value="">Todas as categorias</option>
             <option value="value_prop">Proposta de Valor</option>
             <option value="feature">Funcionalidades</option>
@@ -832,12 +865,12 @@ export function OfferCatalogView() {
       </div>
 
       {newModal && (
-        <div className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+        <div ref={newClaimModalRef} role="dialog" aria-modal="true" aria-labelledby="claim-new-modal-title" className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
           <div className="card modal-card" style={{ width: "500px" }}>
-            <h3>Nova Alegação Comercial</h3>
+            <h3 id="claim-new-modal-title">Nova Alegação Comercial</h3>
             <form onSubmit={handleCreate}>
-              <label>Categoria</label>
-              <select value={newCat} onChange={(e) => setNewCat(e.target.value)} className="select-input">
+              <label htmlFor="claim-new-category">Categoria</label>
+              <select id="claim-new-category" value={newCat} onChange={(e) => setNewCat(e.target.value)} className="select-input">
                 <option value="feature">Funcionalidade Comprovada</option>
                 <option value="value_prop">Proposta de Valor</option>
                 <option value="differentiator">Diferencial Comercial</option>
@@ -845,8 +878,9 @@ export function OfferCatalogView() {
                 <option value="objection_response">Resposta a Objeção</option>
               </select>
 
-              <label>Título da Alegação</label>
+              <label htmlFor="claim-new-title">Título da Alegação</label>
               <input
+                id="claim-new-title"
                 type="text"
                 required
                 value={newTitle}
@@ -855,8 +889,9 @@ export function OfferCatalogView() {
                 className="input-field"
               />
 
-              <label>Conteúdo Exato Autorizado</label>
+              <label htmlFor="claim-new-content">Conteúdo Exato Autorizado</label>
               <textarea
+                id="claim-new-content"
                 required
                 value={newContent}
                 onChange={(e) => setNewContent(e.target.value)}
@@ -864,8 +899,9 @@ export function OfferCatalogView() {
                 className="input-field"
               />
 
-              <label>URL / Documento de Evidência</label>
+              <label htmlFor="claim-new-evidence">URL / Documento de Evidência</label>
               <input
+                id="claim-new-evidence"
                 type="text"
                 value={newEvidence}
                 onChange={(e) => setNewEvidence(e.target.value)}

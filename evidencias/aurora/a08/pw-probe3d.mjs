@@ -1,0 +1,36 @@
+import { chromium } from "playwright-core";
+const browser = await chromium.launch({ headless: true, executablePath: `${process.env.HOME}/.cache/ms-playwright/chromium-1248/chrome-linux/chrome`, args: ["--no-sandbox"] });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await ctx.newPage();
+const failed = [];
+page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
+page.on("console", (m) => { if (m.type() === "error") console.log("CONSOLE-ERR", m.text().slice(0, 300)); });
+page.on("requestfailed", (r) => failed.push(r.url() + " :: " + (r.failure()?.errorText ?? "")));
+page.on("response", (r) => { if (r.url().includes(".glb")) console.log("GLB", r.status(), r.url().split("/").pop()); });
+await page.goto("http://127.0.0.1:4280/", { waitUntil: "domcontentloaded" });
+await page.locator(".card").last().locator("input[type=email]").fill("owner@bgo.local");
+await page.locator(".card").last().locator("input[type=password]").fill(process.env.BGO_TEST_PASSWORD);
+await page.click("button:has-text('Entrar')");
+await page.waitForSelector("text=Fluxo demonstrativo", { timeout: 15000 });
+await page.click("nav >> text=Escritório");
+await page.waitForSelector(".office-stage canvas", { timeout: 20000 });
+await page.waitForTimeout(8000);
+const info = await page.evaluate(() => {
+  const c = document.querySelector(".office-stage canvas");
+  const stage = document.querySelector(".office-stage");
+  const r = c.getBoundingClientRect();
+  const sr = stage.getBoundingClientRect();
+  // amostra de pixels: fração de pixels não-pretos no canvas via 2d snapshot
+  const t = document.createElement("canvas");
+  t.width = 200; t.height = 100;
+  const g = t.getContext("2d");
+  g.drawImage(c, 0, 0, 200, 100);
+  const d = g.getImageData(0, 0, 200, 100).data;
+  let lit = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 60) lit++;
+  return { canvasW: c.width, canvasH: c.height, cssW: r.width, cssH: r.height, stageW: sr.width, stageH: sr.height, litPct: (lit / (200*100) * 100).toFixed(1), labels: document.querySelectorAll(".office-label").length };
+});
+console.log("CANVAS:", JSON.stringify(info));
+console.log("REQFAILED:", failed.length ? failed.join(" | ") : "nenhum");
+await page.screenshot({ path: "probe3d.png" });
+await browser.close();

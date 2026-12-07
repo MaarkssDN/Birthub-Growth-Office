@@ -19,7 +19,6 @@ import type {
 import type { IcpStorePort } from "@bgo/commercial";
 import type { CommunicationSandboxStorePort } from "@bgo/commercial";
 import type { OfferCatalogStorePort } from "@bgo/commercial";
-import { DEFAULT_COMMERCIAL_ICP_PROFILE } from "@bgo/commercial";
 import { prisma as defaultPrisma } from "./client";
 
 const iso = (d: Date): string => d.toISOString();
@@ -384,7 +383,7 @@ export class PrismaOfferCatalogStore implements OfferCatalogStorePort {
     return toOfferItem(updated);
   }
 
-  async rejectItem(id: string, rejectedBy: string, reason: string): Promise<CommercialOfferItem | null> {
+  async rejectItem(id: string, _rejectedBy: string, _reason: string): Promise<CommercialOfferItem | null> {
     const updated = await this.prisma.commercialOfferItem.update({
       where: { id },
       data: {

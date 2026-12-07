@@ -7,17 +7,28 @@ import * as THREE from "three";
  * STATUS: protótipo procedural v2 — expressivo, porém SEM rig/animações
  * esqueléticas; clips `idle|listening|processing|speaking|success|error`
  * ficam reservados para modelos finais (pipeline Onda 05).
+ *
+ * AURORA A05/A06 — FONTE ÚNICA DE COR: estes valores SÃO os do catálogo
+ * canônico (`packages/agents/data/catalog-29.json`, cor_primaria/secundaria/
+ * destaque dos 6 MVP). Antes havia 4 fontes divergentes: catálogo (API),
+ * AGENT_COLORS (GLB/procedural), FALLBACK_COLORS (OfficeView) e STATIONS
+ * (Office3D) — o mesmo agente tinha corpo, pad da estação e fallback com
+ * cores diferentes. O teste `aurora-design-system.test.ts` trava a
+ * igualdade com o catálogo; ao mudar o catálogo, regenere os GLBs
+ * (`pnpm --filter @bgo/web exec tsx scripts/build-glbs.ts`).
+ * Nota: o `accent` (íris/olhos) repete-se entre agentes no catálogo
+ * (#00D4FF ×3, #FFC107 ×3) — limitação herdada do catálogo, não deste arquivo.
  */
 
 export interface AgentColors { primary: string; secondary: string; accent: string }
 
 export const AGENT_COLORS: Record<string, AgentColors> = {
-  aegis:    { primary: "#7c3aed", secondary: "#ffc107", accent: "#ffd54f" },
-  relay:    { primary: "#2563eb", secondary: "#00d4ff", accent: "#00d4ff" },
-  scout:    { primary: "#0d9488", secondary: "#38bdf8", accent: "#fbbf24" },
-  meridian: { primary: "#0891b2", secondary: "#a78bfa", accent: "#e0e7ff" },
-  beacon:   { primary: "#ea580c", secondary: "#ff2d9b", accent: "#ff8fb8" },
-  pledge:   { primary: "#16a34a", secondary: "#34d399", accent: "#fde68a" },
+  aegis:    { primary: "#8B7DFF", secondary: "#FFC107", accent: "#00D4FF" },
+  relay:    { primary: "#2DD4BF", secondary: "#00D4FF", accent: "#FFC107" },
+  scout:    { primary: "#4ADE80", secondary: "#00D4FF", accent: "#FFC107" },
+  meridian: { primary: "#34D399", secondary: "#8B7DFF", accent: "#00D4FF" },
+  beacon:   { primary: "#FBBF24", secondary: "#FF2D9B", accent: "#00D4FF" },
+  pledge:   { primary: "#F9A8D4", secondary: "#8B7DFF", accent: "#FFC107" },
 };
 
 const SKIN = "#f5f0e8";

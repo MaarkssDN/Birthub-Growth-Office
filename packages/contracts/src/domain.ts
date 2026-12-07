@@ -138,7 +138,7 @@ export const ICPProfile = z.object({
   segments: z.array(z.string()),
   pains: z.array(z.string()),
   excludes: z.array(z.string()),
-  scoreRubric: z.record(z.number()),
+  scoreRubric: z.record(z.string(), z.number()),
   validatedAt: IsoDate.optional(),
 });
 export type ICPProfile = z.infer<typeof ICPProfile>;
@@ -199,7 +199,7 @@ export const ExecutionStep = z.object({
   action: z.string(),
   inputRef: z.string().optional(),
   outputRef: z.string().optional(),
-  decision: z.record(z.unknown()).optional(),
+  decision: z.record(z.string(), z.unknown()).optional(),
   createdAt: IsoDate,
 });
 export type ExecutionStep = z.infer<typeof ExecutionStep>;
@@ -216,8 +216,8 @@ export const ExecutionRun = z.object({
   ]),
   costUnits: z.number().int().nonnegative(),
   durationMs: z.number().int().nonnegative().optional(),
-  input: z.record(z.unknown()).optional(),
-  output: z.record(z.unknown()).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
+  output: z.record(z.string(), z.unknown()).optional(),
   correlationId: z.string(),
   error: z.string().optional(),
   createdAt: IsoDate,
@@ -231,7 +231,7 @@ export const ApprovalRequest = z.object({
   action: z.string(),
   scope: z.string(),
   reason: z.string(),
-  preview: z.record(z.unknown()),
+  preview: z.record(z.string(), z.unknown()),
   requestedBy: z.string(),
   approverRole: z.string(),
   status: ApprovalStatus,
@@ -310,7 +310,7 @@ export const OpportunityHistory = z.object({
   action: z.string(),
   actor: z.string(),
   reason: z.string().optional(),
-  details: z.record(z.unknown()).optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
   correlationId: z.string(),
   occurredAt: IsoDate,
 });
@@ -324,7 +324,7 @@ export const AuditEvent = z.object({
   entityId: z.string(),
   occurredAt: IsoDate,
   correlationId: z.string(),
-  redactedPayload: z.record(z.unknown()).optional(),
+  redactedPayload: z.record(z.string(), z.unknown()).optional(),
   outcome: z.enum(["allowed", "denied", "info"]),
 });
 export type AuditEvent = z.infer<typeof AuditEvent>;
@@ -390,7 +390,7 @@ export const CommercialIcpHistory = z.object({
   action: z.string(),
   actor: z.string(),
   reason: z.string().optional(),
-  details: z.record(z.unknown()).optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
   occurredAt: IsoDate,
 });
 export type CommercialIcpHistory = z.infer<typeof CommercialIcpHistory>;
@@ -576,7 +576,7 @@ export const PilotMetricsReport = z.object({
     count: z.number().int().min(0),
     status: z.enum(["absent", "simulated", "real"]),
   }),
-  stageConversion: z.record(z.number()),
+  stageConversion: z.record(z.string(), z.number()),
   avgExecutionDurationMs: z.number().min(0),
   aiConsumption: z.object({
     totalTokens: z.number().int().min(0),

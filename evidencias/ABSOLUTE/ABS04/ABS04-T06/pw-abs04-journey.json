@@ -1,0 +1,127 @@
+{
+  "total": 18,
+  "failed": 0,
+  "results": [
+    {
+      "name": "login owner via API",
+      "passed": true,
+      "detail": "HTTP 200",
+      "line": "PASS | login owner via API — HTTP 200"
+    },
+    {
+      "name": "import CSV (2 empresas)",
+      "passed": true,
+      "detail": "HTTP 200 imported=2",
+      "line": "PASS | import CSV (2 empresas) — HTTP 200 imported=2"
+    },
+    {
+      "name": "aprova empresa Alfa",
+      "passed": true,
+      "detail": "HTTP 200",
+      "line": "PASS | aprova empresa Alfa — HTTP 200"
+    },
+    {
+      "name": "promove oportunidade",
+      "passed": true,
+      "detail": "HTTP 201",
+      "line": "PASS | promove oportunidade — HTTP 201"
+    },
+    {
+      "name": "analytics: funil visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | analytics: funil visível"
+    },
+    {
+      "name": "analytics: barra importadas em 100%",
+      "passed": true,
+      "detail": "width=100%",
+      "line": "PASS | analytics: barra importadas em 100% — width=100%"
+    },
+    {
+      "name": "analytics: tabela por origem",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | analytics: tabela por origem"
+    },
+    {
+      "name": "analytics: tabela cohort",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | analytics: tabela cohort"
+    },
+    {
+      "name": "analytics: tabela tempo por estágio",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | analytics: tabela tempo por estágio"
+    },
+    {
+      "name": "analytics: números do seed no funil",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | analytics: números do seed no funil"
+    },
+    {
+      "name": "analytics: export CSV baixa e marca SIMULADO",
+      "passed": true,
+      "detail": "download ok",
+      "line": "PASS | analytics: export CSV baixa e marca SIMULADO — download ok"
+    },
+    {
+      "name": "cadence_lgpd: lista de cadências",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | cadence_lgpd: lista de cadências"
+    },
+    {
+      "name": "cadence_lgpd: retenção visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | cadence_lgpd: retenção visível"
+    },
+    {
+      "name": "cadence_lgpd: config do workspace visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | cadence_lgpd: config do workspace visível"
+    },
+    {
+      "name": "cadence_lgpd: oportunidade sem cadência é contada (sem 404 por item)",
+      "passed": true,
+      "detail": "opp=opp_mxc7jydv",
+      "line": "PASS | cadence_lgpd: oportunidade sem cadência é contada (sem 404 por item) — opp=opp_mxc7jydv"
+    },
+    {
+      "name": "auditor: lê o funil no navegador",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | auditor: lê o funil no navegador"
+    },
+    {
+      "name": "sem pageerrors",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | sem pageerrors"
+    },
+    {
+      "name": "sem console errors exceto 401 pré-login (pré-existente)",
+      "passed": true,
+      "detail": "4x GET /api/auth/me → 401 (sessão pré-login, StrictMode dev)",
+      "line": "PASS | sem console errors exceto 401 pré-login (pré-existente) — 4x GET /api/auth/me → 401 (sessão pré-login, StrictMode dev)"
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "failedResponses": [
+    "GET /api/auth/me → 401",
+    "GET /api/auth/me → 401",
+    "GET /api/auth/me → 401",
+    "GET /api/auth/me → 401"
+  ]
+}

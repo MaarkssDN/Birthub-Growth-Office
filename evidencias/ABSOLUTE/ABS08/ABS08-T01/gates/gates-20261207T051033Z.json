@@ -1,0 +1,11 @@
+{
+  "stamp": "20261207T051033Z",
+  "overall": "FAIL",
+  "pré-requisito": "0",
+  "typecheck": "0",
+  "lint": "0",
+  "testes": "1",
+  "build": "0",
+  "audit": "0",
+  "cobertura": "1"
+}

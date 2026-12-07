@@ -146,6 +146,13 @@ export interface AiLimits {
   maxTokensPerCall: number;
   maxCostUnitsPerRun: number;
   timeoutMs: number;
+  /**
+   * NEXUS N11 (hardening onda 18): teto de chamadas por agente por hora,
+   * aplicado no gateway (vale para meridian-diagnose, agent-task e missões
+   * via worker). Default 60 — alto o bastante para operação local, baixo o
+   * bastante para conter um agente em loop.
+   */
+  maxCallsPerAgentPerHour?: number;
 }
 
 export const DEFAULT_LIMITS: AiLimits = {
@@ -153,6 +160,7 @@ export const DEFAULT_LIMITS: AiLimits = {
   maxTokensPerCall: 1200,
   maxCostUnitsPerRun: 40,
   timeoutMs: 30_000,
+  maxCallsPerAgentPerHour: 60,
 };
 
 export interface AiUsageSinkRecord {

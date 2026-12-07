@@ -6,7 +6,8 @@ const OUT_DIR = resolve("docs/onda-11/evidencias");
 mkdirSync(OUT_DIR, { recursive: true });
 
 const BASE_URL = process.env.BGO_WEB_URL ?? "http://127.0.0.1:4180";
-const PASSWORD = process.env.BGO_ADMIN_PASSWORD ?? "bgo-dev-local-2026";
+const PASSWORD = process.env.BGO_ADMIN_PASSWORD ?? process.env.BGO_TEST_PASSWORD;
+if (!PASSWORD) { console.error("BGO_ADMIN_PASSWORD ou BGO_TEST_PASSWORD é obrigatória (GENESIS G02: sem senha padrão)"); process.exit(2); }
 
 const results = [];
 const pageErrors = [];

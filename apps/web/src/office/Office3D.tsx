@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
-import { AgentAvatar, type AgentColors } from "./characters";
+import { AgentAvatar, useReducedMotion, type AgentColors } from "./characters";
 import type { AgentVisual } from "./useOfficeEvents";
 import type { VisualState } from "@bgo/contracts";
 
@@ -23,13 +23,16 @@ interface Station {
 }
 
 const R = 6.2;
+/* AURORA A05: a cor da estação é a `secondary` canônica do agente
+   (AGENT_COLORS, = catálogo). Antes era hardcoded aqui — 4ª fonte de cor.
+   O valor literal abaixo é só fallback caso colorsByAgent não traga o agente. */
 const STATIONS: Station[] = [
-  { id: "aegis", name: "Sala do Supervisor", agentId: "aegis", pos: [0, 0, -R], facing: 0, color: "#ffc107" },
-  { id: "relay", name: "Coordenação", agentId: "relay", pos: [R * 0.87, 0, -R * 0.5], facing: -Math.PI / 2.6, color: "#00d4ff" },
-  { id: "scout", name: "Central de Inteligência", agentId: "scout", pos: [R * 0.87, 0, R * 0.5], facing: Math.PI / 2.6, color: "#38bdf8" },
-  { id: "meridian", name: "Qualificação SDR", agentId: "meridian", pos: [0, 0, R], facing: Math.PI, color: "#a78bfa" },
-  { id: "beacon", name: "Prospecção", agentId: "beacon", pos: [-R * 0.87, 0, R * 0.5], facing: -Math.PI / 2.6 + Math.PI, color: "#ff2d9b" },
-  { id: "pledge", name: "Follow-up", agentId: "pledge", pos: [-R * 0.87, 0, -R * 0.5], facing: Math.PI / 2.6 + Math.PI, color: "#34d399" },
+  { id: "aegis", name: "Sala do Supervisor", agentId: "aegis", pos: [0, 0, -R], facing: 0, color: "#FFC107" },
+  { id: "relay", name: "Coordenação", agentId: "relay", pos: [R * 0.87, 0, -R * 0.5], facing: -Math.PI / 2.6, color: "#00D4FF" },
+  { id: "scout", name: "Central de Inteligência", agentId: "scout", pos: [R * 0.87, 0, R * 0.5], facing: Math.PI / 2.6, color: "#00D4FF" },
+  { id: "meridian", name: "Qualificação SDR", agentId: "meridian", pos: [0, 0, R], facing: Math.PI, color: "#8B7DFF" },
+  { id: "beacon", name: "Prospecção", agentId: "beacon", pos: [-R * 0.87, 0, R * 0.5], facing: -Math.PI / 2.6 + Math.PI, color: "#FF2D9B" },
+  { id: "pledge", name: "Follow-up", agentId: "pledge", pos: [-R * 0.87, 0, -R * 0.5], facing: Math.PI / 2.6 + Math.PI, color: "#8B7DFF" },
 ];
 
 function Zone({ station, agentVisual, colors, selected, onSelect }: {
@@ -125,11 +128,17 @@ function Core({ selectedMission }: { selectedMission: string | undefined }) {
 
 function useRefSpin() {
   const ref = useRef<THREE.Group>(null);
+  const reduced = useReducedMotion();
   useFrame(({ clock }) => {
-    if (ref.current) {
-      ref.current.rotation.y = clock.getElapsedTime() * 0.6;
-      ref.current.position.y = 1.6 + Math.sin(clock.getElapsedTime() * 1.4) * 0.12;
+    if (!ref.current) return;
+    /* AURORA A07: holograma estático com prefers-reduced-motion. */
+    if (reduced) {
+      ref.current.rotation.y = 0;
+      ref.current.position.y = 1.6;
+      return;
     }
+    ref.current.rotation.y = clock.getElapsedTime() * 0.6;
+    ref.current.position.y = 1.6 + Math.sin(clock.getElapsedTime() * 1.4) * 0.12;
   });
   return ref;
 }
@@ -172,7 +181,9 @@ export function OfficeScene({
       {STATIONS.map((st) => (
         <Zone
           key={st.id}
-          station={st}
+          /* AURORA A05: cor da estação vem de colorsByAgent (fonte única);
+             o literal em STATIONS só vale como fallback. */
+          station={st.agentId ? { ...st, color: colorsByAgent[st.agentId]?.secondary ?? st.color } : st}
           agentVisual={visualFor(st.agentId)}
           colors={st.agentId ? colorsByAgent[st.agentId] : undefined}
           selected={selectedAgent === st.agentId}

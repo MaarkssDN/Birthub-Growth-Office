@@ -10,3 +10,18 @@ allowBuilds:
   "@electric-sql/pglite": true
   redis-memory-server: true
   msgpackr-extract: true
+
+# ABS06-T04 — remediação de vulnerabilidades transitivas (audit). Overrides
+# forçam a versão corrigida onde o pai não a exige (pnpm 12: overrides SÓ
+# aqui; o campo "pnpm" do package.json é ignorado).
+# - cross-spawn ^7.1.1: via cross-env (drei) e eslint (3 advisories, 1 critical)
+# - deepmerge-ts ^8.0.0 + effect ^3.22.1: via @prisma/config 6.19.3 (Prisma 6
+#   é o último 6.x; o fix exigiria Prisma 7/8 — major fora de escopo)
+# - minimatch ^11.0.8: via vite/vitest (2 moderates)
+# - uuid ^11.1.1: via @react-three/drei e bullmq 5.58.0 (1 moderate)
+overrides:
+  cross-spawn: ^7.1.1
+  deepmerge-ts: ^8.0.0
+  effect: ^3.22.1
+  minimatch: ^11.0.8
+  uuid: ^11.1.1

@@ -9,6 +9,8 @@ export const EventType = z.enum([
   "mission.created.v1",
   "mission.assigned.v1",
   "mission.status_changed.v1",
+  // Onda 16 (ABS02): agentTask executado dentro de um step de missão.
+  "mission.agent_task_completed.v1",
   "run.started.v1",
   "run.step.completed.v1",
   "run.completed.v1",
@@ -52,7 +54,7 @@ export const EventEnvelope = z.object({
   agentId: z.string().optional(),
   occurredAt: z.string().datetime(),
   correlationId: z.string().min(1),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
 });
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 
@@ -89,6 +91,16 @@ export const EventPayloads = {
     missionId: z.string(),
     from: z.string(),
     to: z.string(),
+  }),
+  "mission.agent_task_completed.v1": z.object({
+    missionId: z.string(),
+    agentId: z.string(),
+    promptKey: z.string(),
+    promptVersion: z.string(),
+    simulated: z.boolean(),
+    provider: z.string(),
+    ok: z.boolean(),
+    memoryVersion: z.number().int().optional(),
   }),
   "run.started.v1": z.object({
     runId: z.string(),

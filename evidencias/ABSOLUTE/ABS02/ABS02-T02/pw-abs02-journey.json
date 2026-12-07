@@ -1,0 +1,119 @@
+{
+  "tool": "pw-abs02-journey",
+  "baseUrl": "http://127.0.0.1:4180",
+  "apiUrl": "http://127.0.0.1:4181",
+  "missionId": "505a312f-8176-43bc-aa3c-29c577d7a975",
+  "total": 17,
+  "passed": 17,
+  "failed": 0,
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "results": [
+    {
+      "name": "login owner@bgo.local",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | login owner@bgo.local"
+    },
+    {
+      "name": "CSV importado: Alfa aparece na tabela",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | CSV importado: Alfa aparece na tabela"
+    },
+    {
+      "name": "botão criar oportunidade visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | botão criar oportunidade visível"
+    },
+    {
+      "name": "oportunidade listada no pipeline",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | oportunidade listada no pipeline"
+    },
+    {
+      "name": "botão executar missão visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | botão executar missão visível"
+    },
+    {
+      "name": "run do agente scout visível na tabela",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | run do agente scout visível na tabela"
+    },
+    {
+      "name": "run do agente meridian visível na tabela",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | run do agente meridian visível na tabela"
+    },
+    {
+      "name": "run do agente beacon visível na tabela",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | run do agente beacon visível na tabela"
+    },
+    {
+      "name": "run do agente pledge visível na tabela",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | run do agente pledge visível na tabela"
+    },
+    {
+      "name": "runs marcados SIMULADO",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | runs marcados SIMULADO"
+    },
+    {
+      "name": "rascunho Beacon visível (sem envio)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | rascunho Beacon visível (sem envio)"
+    },
+    {
+      "name": "rascunho contém marca SIMULADO",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | rascunho contém marca SIMULADO"
+    },
+    {
+      "name": "API: missão awaiting_approval",
+      "passed": true,
+      "detail": "mission=505a312f-8176-43bc-aa3c-29c577d7a975",
+      "line": "PASS | API: missão awaiting_approval — mission=505a312f-8176-43bc-aa3c-29c577d7a975"
+    },
+    {
+      "name": "API: steps com agentTask persistido (scout/beacon/pledge)",
+      "passed": true,
+      "detail": "[{\"agentId\":\"scout\",\"promptKey\":\"scout.research.v1\",\"promptVersion\":\"prompt-v1\",\"simulated\":true,\"provider\":\"mock\",\"ok\":true},{\"agentId\":\"beacon\",\"promptKey\":\"beacon.draft.v1\",\"promptVersion\":\"prompt-v1\",\"simulated\":true,\"provider\":\"mock\",\"ok\":true,\"memoryVersion\":1},{\"agentId\":\"pledge\",\"promptKey\":\"pledge.followup.v1\",\"promptVersion\":\"prompt-v1\",\"simulated\":true,\"provider\":\"mock\",\"ok\":true,\"memoryVersion\":2}]",
+      "line": "PASS | API: steps com agentTask persistido (scout/beacon/pledge) — [{\"agentId\":\"scout\",\"promptKey\":\"scout.research.v1\",\"promptVersion\":\"prompt-v1\",\"simulated\":true,\"provider\":\"mock\",\"ok\":true},{\"agentId\":\"beacon\",\"promptKey\":\"beacon.draft.v1\",\"promptVersion\":\"prompt-v1\",\"simulated\":true,\"provider\":\"mock\",\"ok\":true,\"memoryVersion\":1},{\"agentId\":\"pledge\",\"promptKey\":\"pledge.followup.v1\",\"promptVersion\":\"prompt-v1\",\"simulated\":true,\"provider\":\"mock\",\"ok\":true,\"memoryVersion\":2}]"
+    },
+    {
+      "name": "API: agentTask steps com simulated=true e provider mock",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | API: agentTask steps com simulated=true e provider mock"
+    },
+    {
+      "name": "API: aprovação pendente vinculada à missão",
+      "passed": true,
+      "detail": "1 aprovação(ões)",
+      "line": "PASS | API: aprovação pendente vinculada à missão — 1 aprovação(ões)"
+    },
+    {
+      "name": "Central de Aprovações lista solicitação da missão",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | Central de Aprovações lista solicitação da missão"
+    }
+  ],
+  "generatedAt": "2026-12-06T17:43:51.929Z"
+}

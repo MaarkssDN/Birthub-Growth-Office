@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
+import os from "node:os";
 import { randomUUID } from "node:crypto";
 import {
   CaptureFormInput,
@@ -11,12 +12,42 @@ import {
   type OpportunityStage,
   type Channel,
   type CommercialIcpProfile,
-  type CommunicationDispatch,
+  type CommunicationDispatchStatus,
   type CommercialOfferItem,
   type OfferCategory,
   type OfferItemStatus,
 } from "@bgo/contracts";
-import { activeAgents, getPersona, layerCounts, listAgents, loadCatalog, evaluatePolicy } from "@bgo/agents";
+import { activeAgents, getPersona, layerCounts, listAgents, loadCatalog, evaluatePolicy, isPolicyDenialReason } from "@bgo/agents";
+// ABS05 — Ondas 23–27: CNPJ, claims/templates, enriquecimento, canais dry-run,
+// rate limiting centralizado, identidade de jobs, observabilidade.
+import {
+  CNPJ_SOURCE_REGISTRY,
+  filterAndDedupCnpjRows,
+  type CnpjServerFilter,
+  ClaimsLibrary,
+  MemoryClaimsLibraryStore,
+  diffTemplateVersions,
+  verifyDomain,
+  dossierCompleteness,
+  buildConfidenceMap,
+  exportDossierWithConfidence,
+  DOSSIER_COMPLETENESS_FIELDS,
+  SupervisedChannels,
+  MemoryChannelsStore,
+  CentralRateLimiter,
+  MemoryRateLimitBackend,
+  CENTRAL_RATE_LIMIT_POLICIES,
+  type RateLimitBackend,
+  type ClaimsLibraryStorePort,
+  type ChannelsStorePort,
+  envelopeJobIdentity,
+  OpsMetrics,
+  buildOpsDashboard,
+  evaluateAlerts,
+  resolveWorkerPoolConfig,
+  validateWorkerPoolConfig,
+  type QueueSnapshot,
+} from "@bgo/commercial";
 import {
   decideApproval,
   runDemoFlow,
@@ -37,12 +68,51 @@ import {
   MemoryIcpStore,
   MemoryCommunicationSandboxStore,
   MemoryOfferCatalogStore,
+  MemoryOpportunityMemoryStore,
+  type OpportunityMemoryStorePort,
+  MemoryCadenceStore,
+  MemoryTimelineStore,
+  MemoryConsentStore,
+  MemoryRetentionStore,
+  MemoryPurgeStore,
+  nextAllowedTime,
+  buildWeeklyCadenceReport,
+  buildSubjectExport,
+  anonymizeLeadPatch,
+  validateCorrectionPatch,
+  purgeExpired,
+  requireConsentForChannel,
+  CONSENT_CHANNELS,
+  // ABS04 (Onda 21/22): analytics + RBAC + config por workspace.
+  buildFunnel,
+  reconcileFunnel,
+  buildCohorts,
+  buildStageTimes,
+  buildExecutiveCsv,
+  normalizeRole,
+  canMutate,
+  canManageWorkspace,
+  isAuditorAllowedMutation,
+  MUTATION_METHODS,
+  validateWorkspaceConfig,
+  applyWorkspaceConfigUpdate,
+  defaultWorkspaceConfig,
+  MemoryWorkspaceConfigStore,
+  type WorkspaceConfigStorePort,
+  type CadenceQueuePort,
+  type CadenceStorePort,
+  type TimelineStorePort,
+  type ConsentStorePort,
+  type ConsentChannel,
+  type RetentionStorePort,
+  type RetentionDataType,
+  type PurgeStorePort,
+  Store,
+  type StateBackupEnvelope,
   DEFAULT_COMMERCIAL_ICP_PROFILE,
-  evaluateCompanyIcp,
   compareIcpEvaluation,
   dispatchSandboxMessage,
   validateDraftClaims,
-  CANONICAL_OFFER_ITEMS,
   evaluateCommercialReadiness,
   buildConsolidatedDossier,
   onboardVoluntaryLead,
@@ -65,9 +135,14 @@ import {
   type StorePort,
   OutboxPublisher,
   type OutboxEvent,
+  isMissionJobType,
+  validateMissionPayload,
+  type MissionJobType,
+  type MissionQueuePort,
 } from "@bgo/commercial";
 import { eventBus, recordAudit, snapshot as metricsSnapshot, incr } from "@bgo/observability";
 import { aiGateway, meridianDiagnose, agentTask, type AgentTaskId } from "@bgo/ai";
+import { MemoryEmbeddingCache, embeddingCacheKey, EMBEDDING_MODEL, type EmbeddingCacheStore } from "@bgo/ai";
 import { deriveVisualState } from "@bgo/ui";
 
 export interface AppContext {
@@ -86,6 +161,38 @@ export interface AppContext {
   icpStore?: IcpStorePort;
   sandboxStore?: CommunicationSandboxStorePort;
   offerCatalog?: OfferCatalogStorePort;
+  /** Onda 28 (ABS02) — memória comercial por oportunidade (default: memória). */
+  memoryStore?: OpportunityMemoryStorePort;
+  /** Onda 19 (ABS03) — cadência supervisionada (default: memória). */
+  cadenceStore?: CadenceStorePort;
+  /** Onda 20 (ABS03) — timeline de relacionamento (default: memória). */
+  timelineStore?: TimelineStorePort;
+  /** Onda 20 (ABS03) — consentimento por canal (default: memória). */
+  consentStore?: ConsentStorePort;
+  /** Onda 20 (ABS03) — retenção configurável (default: memória). */
+  retentionStore?: RetentionStorePort;
+  /** Onda 20 (ABS03) — registro de purges auditados (default: memória). */
+  purgeStore?: PurgeStorePort;
+  /** Onda 22 (ABS04) — config por workspace: ICP, tarifas, providers, orçamentos (default: memória). */
+  workspaceConfigStore?: WorkspaceConfigStorePort;
+  /** Onda 24 (ABS05) — biblioteca de claims/templates (default: memória). */
+  claimsStore?: ClaimsLibraryStorePort;
+  /** Onda 26 (ABS05) — canais supervisionados dry-run (default: memória). */
+  channelsStore?: ChannelsStorePort;
+  /** ABS05-T05 — backend do rate limiting centralizado (default: memória). */
+  rateLimitBackend?: RateLimitBackend;
+  /** ABS05-T05 — limiter central já construído (prevalece sobre rateLimitBackend). */
+  rateLimiter?: CentralRateLimiter;
+  /** Onda 27 parcial (ABS05-T06) — métricas de observabilidade (default: memória). */
+  opsMetrics?: OpsMetrics;
+  /** Onda 17/20 — cache de embeddings (default: memória; LGPD o inclui na exportação). */
+  embeddingCache?: EmbeddingCacheStore;
+  /** Onda 19 (ABS03) — fila BullMQ de follow-ups (produtor). Sem ela, /schedule responde 503 honesto. */
+  cadenceQueue?: CadenceQueuePort;
+  /** NEXUS N10 — fila de missões (produtor). Sem ela, /api/missions/enqueue responde 503 honesto. */
+  queue?: MissionQueuePort;
+  /** NEXUS N11 — instante de boot (uptime em /api/ops/health). */
+  startedAt?: number;
 }
 
 interface Actor {
@@ -94,23 +201,17 @@ interface Actor {
   via: "session" | "dev-header";
 }
 
-/** Rate limiter em memória (por instância; suficiente p/ operação local). */
-class RateLimiter {
-  private buckets = new Map<string, { count: number; resetAt: number }>();
-  hit(key: string, limit: number, windowMs: number): boolean {
-    const now = Date.now();
-    const b = this.buckets.get(key);
-    if (!b || b.resetAt < now) {
-      this.buckets.set(key, { count: 1, resetAt: now + windowMs });
-      return true;
-    }
-    if (b.count >= limit) return false;
-    b.count += 1;
-    return true;
-  }
-}
+/** ABS05-T05 — o limiter por instância foi substituído pelo CentralRateLimiter
+ * (política única em CENTRAL_RATE_LIMIT_POLICIES; contador compartilhado via
+ * backend — Redis 6387 em produção, memória em testes/fallback). */
 
-const limiter = new RateLimiter();
+/** Segunda-feira (UTC) da semana que contém `date`. */
+export function mondayOfWeek(date: Date): Date {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const diff = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - diff);
+  return d;
+}
 
 export function buildApp(ctx: AppContext): FastifyInstance {
   const { store } = ctx;
@@ -120,6 +221,50 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   const icpStore = ctx.icpStore ?? new MemoryIcpStore();
   const sandboxStore = ctx.sandboxStore ?? new MemoryCommunicationSandboxStore();
   const offerCatalog = ctx.offerCatalog ?? new MemoryOfferCatalogStore();
+  /** Onda 28 (ABS02): memória comercial em memória por padrão. */
+  const memoryStore = ctx.memoryStore ?? new MemoryOpportunityMemoryStore();
+  /** Onda 19/20 (ABS03): cadência, timeline, consentimento, retenção, purge e embeddings. */
+  const cadenceStore = ctx.cadenceStore ?? new MemoryCadenceStore();
+  const timelineStore = ctx.timelineStore ?? new MemoryTimelineStore();
+  const consentStore = ctx.consentStore ?? new MemoryConsentStore();
+  const retentionStore = ctx.retentionStore ?? new MemoryRetentionStore();
+  const purgeStore = ctx.purgeStore ?? new MemoryPurgeStore();
+  /** Onda 22 (ABS04): config por workspace em memória por padrão. */
+  const workspaceConfigStore = ctx.workspaceConfigStore ?? new MemoryWorkspaceConfigStore();
+  /** ABS05: biblioteca de claims/templates, canais dry-run, limiter central, métricas. */
+  const claimsLibrary = new ClaimsLibrary(ctx.claimsStore ?? new MemoryClaimsLibraryStore());
+  const channels = new SupervisedChannels(ctx.channelsStore ?? new MemoryChannelsStore());
+  const centralLimiter = ctx.rateLimiter ?? new CentralRateLimiter(ctx.rateLimitBackend ?? new MemoryRateLimitBackend());
+  const opsMetrics = ctx.opsMetrics ?? new OpsMetrics();
+  const embeddingCache = ctx.embeddingCache ?? new MemoryEmbeddingCache();
+  const wsId = store.workspace.id;
+
+  /** Oportunidades de um lead (o port não filtra por leadId — filtra aqui). */
+  async function opportunitiesOfLead(leadId: string) {
+    const page = await opportunities.listOpportunities({ pageSize: 1000 });
+    return page.items.filter((o) => o.leadId === leadId);
+  }
+
+  /** Entradas do cache de embeddings associadas ao titular (chave = hash do texto dele). */
+  async function subjectEmbeddingEntries(
+    lead: { name?: string | undefined; company?: string | undefined; interest?: string | undefined },
+    opps: { justification: string }[],
+    memories: { interactions: { text: string }[] }[],
+  ): Promise<{ key: string; model: string }[]> {
+    const texts = [
+      lead.name,
+      lead.company,
+      lead.interest,
+      ...opps.map((o) => o.justification),
+      ...memories.flatMap((m) => m.interactions.map((i) => i.text)),
+    ].filter((t): t is string => typeof t === "string" && t.trim().length > 0);
+    const out: { key: string; model: string }[] = [];
+    for (const text of new Set(texts)) {
+      const key = embeddingCacheKey(text);
+      if (await embeddingCache.has(key)) out.push({ key, model: EMBEDDING_MODEL });
+    }
+    return out;
+  }
   const costs = new CostLedger(ctx.costStore ?? new MemoryCostStore(), ctx.costLimits ?? {});
   // Ledger de custos alimentado pelo gateway — fire-and-forget, nunca quebra inferência.
   aiGateway.usageSink = (rec) => {
@@ -210,7 +355,10 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     }
     if (devAuth) {
       const id = (req.headers["x-bgo-user"] as string) ?? "user_approver";
-      const role = (req.headers["x-bgo-role"] as string) ?? "approver";
+      // ABS04 (Onda 22): aceita os aliases da Onda 22 (admin → owner,
+      // reviewer → approver) e normaliza para o papel canônico persistido.
+      const rawRole = (req.headers["x-bgo-role"] as string) ?? "approver";
+      const role = normalizeRole(rawRole) ?? rawRole;
       return { id, role, via: "dev-header" };
     }
     return null;
@@ -225,19 +373,120 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     return actor;
   }
 
+  // ---------- guarda global de RBAC + auditoria de mutações (Onda 22, ABS04) ----------
+  // Auditor é READ-ONLY: qualquer POST/PUT/PATCH/DELETE de um ator auditor é
+  // 403 aqui, antes de qualquer rota — inclusive rotas que ainda não tinham
+  // verificação própria. As verificações por rota continuam valendo (piso).
+  // Exceção: login/logout (o auditor precisa autenticar e sair).
+  // Toda mutação autenticada também gera um AuditEvent de transporte
+  // (`http.<método> <rota>`) com o usuário — complemento da auditoria de
+  // negócio que as rotas já emitem; nunca substitui.
+  app.addHook("preHandler", async (req, reply) => {
+    const method = req.method.toUpperCase();
+    if (!(MUTATION_METHODS as readonly string[]).includes(method)) return;
+    const actor = await actorOf(req);
+    (req as unknown as { bgoActor: Actor | undefined }).bgoActor = actor ?? undefined;
+    if (!actor) return; // sem ator, a rota decide (401 ou rota pública)
+    if (!canMutate(actor.role)) {
+      const path = (req.routeOptions?.url ?? req.url.split("?")[0] ?? "").split("?")[0]!;
+      if (isAuditorAllowedMutation(path)) return;
+      await audit(actor.id, `http.${method.toLowerCase()} ${path}`, "HttpMutation", path, randomUUID(), "denied", {
+        role: actor.role,
+        method,
+      });
+      await reply.code(403).send({ error: "role auditor é read-only e não pode executar mutações" });
+      return;
+    }
+  });
+
+  app.addHook("onResponse", async (req, reply) => {
+    const method = req.method.toUpperCase();
+    if (!(MUTATION_METHODS as readonly string[]).includes(method)) return;
+    const actor = (req as unknown as { bgoActor: Actor | undefined }).bgoActor;
+    if (!actor) return;
+    const path = (req.routeOptions?.url ?? req.url.split("?")[0] ?? "").split("?")[0]!;
+    if (isAuditorAllowedMutation(path)) return;
+    const status = reply.statusCode ?? 0;
+    await audit(
+      actor.id,
+      `http.${method.toLowerCase()} ${path}`,
+      "HttpMutation",
+      path,
+      randomUUID(),
+      status < 400 ? "allowed" : "denied",
+      { role: actor.role, method, statusCode: status },
+    ).catch(() => undefined);
+  });
+
   // ---------- rotas públicas ----------
-  app.get("/api/health", async () => ({
-    ok: true,
-    mode: "mock",
-    simulated: true,
-    persistence: ctx.persistence ?? "memory",
-    workspace: store.workspace.slug,
-    time: new Date().toISOString(),
-  }));
+  // GENESIS G02: health honesto — antes retornava mode:"mock"/simulated:true
+  // FIXOS mesmo com Postgres/provedor real. Agora `mode` reflete a
+  // persistência efetiva, `aiMode` o modo do gateway de IA e `simulated` é
+  // true quando a IA está simulada (modo real exige as 3 variáveis de ambiente).
+  // Em modo memória + IA simulada (padrão de dev/teste) o retorno continua
+  // { mode: "mock", simulated: true } — ver tests/api/api.test.ts.
+  app.get("/api/health", async () => {
+    const ai = aiGateway.status();
+    return {
+      ok: true,
+      mode: ctx.persistence === "postgres" ? "postgres" : "mock",
+      aiMode: ai.mode,
+      simulated: ai.mode !== "real",
+      persistence: ctx.persistence ?? "memory",
+      workspace: store.workspace.slug,
+      time: new Date().toISOString(),
+    };
+  });
+
+  // ---------- backup / restore do estado in-memory (GENESIS G03) ----------
+  // Só em modo memória (persistence === "memory") e só para owner: o envelope
+  // é o de Store.exportState/importState (formato versionado + SHA-256).
+  // Em modo Postgres o backup é feito por scripts/bgo-backup.mjs (PGlite) ou
+  // pg_dump — estas rotas recusam com 409 para não sugerir cobertura falsa.
+  // O restore exige { envelope, confirm: true } e é auditado (allowed/denied).
+  app.post("/api/admin/backup", async (req, reply) => {
+    const act = await requireAuth(req, reply);
+    if (!act) return;
+    if (act.role !== "owner") {
+      await audit(act.id, "admin.backup", "StateBackup", "n/a", randomUUID(), "denied", { role: act.role });
+      return reply.code(403).send({ error: "backup exige papel owner" });
+    }
+    if (ctx.persistence !== "memory" || !(store instanceof Store)) {
+      return reply.code(409).send({ error: "backup de estado in-memory só em modo memória; em Postgres use scripts/bgo-backup.mjs" });
+    }
+    const envelope = store.exportState();
+    await audit(act.id, "admin.backup", "StateBackup", envelope.sha256.slice(0, 12), randomUUID(), "allowed", { sha256: envelope.sha256.slice(0, 12) });
+    return { envelope };
+  });
+
+  app.post("/api/admin/restore", async (req, reply) => {
+    const act = await requireAuth(req, reply);
+    if (!act) return;
+    if (act.role !== "owner") {
+      await audit(act.id, "admin.restore", "StateBackup", "n/a", randomUUID(), "denied", { role: act.role });
+      return reply.code(403).send({ error: "restore exige papel owner" });
+    }
+    if (ctx.persistence !== "memory" || !(store instanceof Store)) {
+      return reply.code(409).send({ error: "restore de estado in-memory só em modo memória; em Postgres use scripts/bgo-backup.mjs" });
+    }
+    const body = (req.body ?? {}) as { envelope?: StateBackupEnvelope; confirm?: boolean };
+    if (body.confirm !== true || !body.envelope) {
+      await audit(act.id, "admin.restore", "StateBackup", "n/a", randomUUID(), "denied", { reason: "confirm ausente" });
+      return reply.code(400).send({ error: "restore exige { envelope, confirm: true }" });
+    }
+    try {
+      const summary = store.importState(body.envelope);
+      await audit(act.id, "admin.restore", "StateBackup", body.envelope.sha256.slice(0, 12), randomUUID(), "allowed", { ...summary });
+      return { restored: summary };
+    } catch (e) {
+      await audit(act.id, "admin.restore", "StateBackup", "n/a", randomUUID(), "denied", { reason: (e as Error).message });
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
 
   app.post("/api/auth/login", async (req, reply) => {
     const ip = req.ip;
-    if (!limiter.hit(`login:${ip}`, 5, 5 * 60 * 1000)) {
+    if (!(await centralLimiter.check("login", ip)).allowed) {
       return reply.code(429).send({ error: "muitas tentativas — aguarde alguns minutos" });
     }
     const parsed = LoginInput.safeParse(req.body);
@@ -293,7 +542,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   // ---------- captação pública controlada ----------
   app.post("/api/capture", async (req, reply) => {
     const ip = req.ip;
-    if (!limiter.hit(`capture:${ip}`, 10, 60 * 60 * 1000)) {
+    if (!(await centralLimiter.check("capture", ip)).allowed) {
       return reply.code(429).send({ error: "limite de envios atingido — tente mais tarde" });
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -359,11 +608,17 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     return activeAgents().map((a) => {
       const latest = runs.filter((r) => r.agentId === a.agentId).at(-1);
       const awaiting = pendingApprovals.some((ap) => String(ap.requestedBy).includes(a.agentId));
+      // NEXUS N09/O-02: run falho por negação de política (ex.: Beacon com
+      // channel.send negado no fluxo demo) NÃO é erro do agente — o visual
+      // vira "blocked" e o motivo fica exposto; lastRunStatus segue "failed".
+      const policyBlocked = latest?.status === "failed" && isPolicyDenialReason(latest?.error);
       return {
         ...a,
-        visual: deriveVisualState(latest?.status, { awaitingApproval: awaiting, simulated: true }),
+        visual: deriveVisualState(latest?.status, { awaitingApproval: awaiting, simulated: true, policyBlocked }),
         lastRunId: latest?.id ?? null,
         lastRunStatus: latest?.status ?? null,
+        lastRunError: latest?.error ?? null,
+        lastRunPolicyBlocked: policyBlocked,
       };
     });
   });
@@ -442,6 +697,89 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     };
   });
 
+  // ---- NEXUS N10 — enfileiramento real de missões (GAP CENTRAL B6) ----
+  // Antes do NEXUS a API só executava missões de forma síncrona; agora ela
+  // produz jobs (BullMQ persistente quando há fila configurada) e o worker
+  // consome os tipos reais. Sem fila: 503 honesto, sem fingir enfileiramento.
+  app.post("/api/missions/enqueue", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    if (actor.role === "auditor") {
+      return reply.code(403).send({ error: "role auditor não pode enfileirar missões" });
+    }
+    const queue = ctx.queue;
+    if (!queue) {
+      return reply.code(503).send({
+        error: "fila de missões não configurada (BGO_REDIS_URL/BGO_REDIS_EMBEDDED ausentes) — use /api/demo/run síncrono",
+        queueConfigured: false,
+      });
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const type = body.type;
+    if (!isMissionJobType(type)) {
+      return reply.code(400).send({ error: "type deve ser um de: demo-flow, opportunity-mission, scout-import, agent-task, outreach-dispatch, noop" });
+    }
+    const payload = (body.payload ?? {}) as Record<string, unknown>;
+    const check = validateMissionPayload(type as MissionJobType, payload);
+    if (!check.ok) return reply.code(400).send({ error: check.error });
+    // ABS05-T05: rate-limit centralizado de enfileiramento por ator.
+    if (!(await centralLimiter.check("mission-enqueue", actor.id)).allowed) {
+      return reply.code(429).send({ error: "limite de enfileiramento de missões por hora atingido" });
+    }
+    const correlationId =
+      typeof payload.correlationId === "string" && payload.correlationId ? payload.correlationId : randomUUID();
+    const idempotencyKey =
+      typeof body.idempotencyKey === "string" && body.idempotencyKey
+        ? body.idempotencyKey
+        : `${type as string}:${correlationId}`;
+    const delayMs = typeof body.delayMs === "number" && body.delayMs > 0 ? Math.floor(body.delayMs) : undefined;
+    // ABS05-T05: identidade do job carimbada na origem, a partir da sessão
+    // do ator — nunca do corpo da requisição. O worker rejeita sem ela.
+    const enveloped = envelopeJobIdentity({ ...payload, correlationId }, { userId: actor.id, workspaceId: wsId, correlationId });
+    const result = await queue.enqueue(type as MissionJobType, enveloped, {
+      idempotencyKey,
+      ...(delayMs !== undefined ? { delayMs } : {}),
+      correlationId,
+    });
+    await audit(actor.id, "mission.enqueue", "Mission", result.id, correlationId, "allowed", {
+      type, deduplicated: result.deduplicated, queueBackend: queue.backend,
+    });
+    return reply.code(202).send({
+      jobId: result.id,
+      type,
+      deduplicated: result.deduplicated,
+      correlationId,
+      queueBackend: queue.backend,
+      status: "queued",
+    });
+  });
+
+  // ---- NEXUS N10/N11 — status da fila + heartbeat do worker ----
+  app.get("/api/queue/status", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const queue = ctx.queue;
+    if (!queue) {
+      return {
+        configured: false,
+        backend: null,
+        counts: null,
+        heartbeat: null,
+        note: "fila não configurada — worker em modo LocalQueue isolado (sem persistência entre restarts)",
+      };
+    }
+    const [counts, heartbeat] = await Promise.all([queue.counts(), queue.readHeartbeat()]);
+    const heartbeatAgeSec = heartbeat ? Math.max(0, Math.floor((Date.now() - new Date(heartbeat.at).getTime()) / 1000)) : null;
+    return {
+      configured: true,
+      backend: queue.backend,
+      counts,
+      heartbeat,
+      heartbeatAgeSec,
+      workerAlive: heartbeat !== null && heartbeatAgeSec !== null && heartbeatAgeSec <= 30,
+    };
+  });
+
   // ---- Central de Aprovações (Onda 11 / Fase 05) ----
   app.get("/api/approvals", async (req) => {
     const q = req.query as { status?: string; action?: string };
@@ -510,7 +848,10 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     return reply.code(201).send(approval);
   });
 
-  app.post("/api/approvals/:id/decision", async (req, reply) => {
+  // GENESIS G02: as duas rotas de decisão eram handlers duplicados byte a
+  // byte. Handler único; `/decide` é alias de compatibilidade de `/decision`
+  // (usado por tests/api/onda12.test.ts). Semântica idêntica, sem divergência.
+  const decideApprovalRoute = async (req: FastifyRequest, reply: FastifyReply) => {
     const act = actor(req);
     if (act.role !== "owner" && act.role !== "approver") {
       return reply.code(403).send({ error: "role insuficiente para decidir aprovação" });
@@ -533,32 +874,10 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     } catch (e) {
       return reply.code(409).send({ error: (e as Error).message });
     }
-  });
+  };
 
-  app.post("/api/approvals/:id/decide", async (req, reply) => {
-    const act = actor(req);
-    if (act.role !== "owner" && act.role !== "approver") {
-      return reply.code(403).send({ error: "role insuficiente para decidir aprovação" });
-    }
-    const parsed = ApprovalDecisionInput.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
-    if (parsed.data.decision === "rejected" && !parsed.data.reason) {
-      return reply.code(400).send({ error: "rejeição exige motivo" });
-    }
-    try {
-      const result = await decideApproval(
-        store,
-        (req.params as { id: string }).id,
-        parsed.data.decision,
-        act.id,
-        parsed.data.reason,
-        { opportunities, companies, icpStore, offerCatalog },
-      );
-      return result;
-    } catch (e) {
-      return reply.code(409).send({ error: (e as Error).message });
-    }
-  });
+  app.post("/api/approvals/:id/decision", decideApprovalRoute);
+  app.post("/api/approvals/:id/decide", decideApprovalRoute);
 
   // ---- Drafts ----
   app.get("/api/drafts", async () => store.listDrafts());
@@ -848,7 +1167,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     const q = req.query as { channel?: Channel; status?: string };
     const list = await sandboxStore.listDispatches(store.workspace.id, {
       ...(q.channel ? { channel: q.channel } : {}),
-      ...(q.status ? { status: q.status as any } : {}),
+      ...(q.status ? { status: q.status as CommunicationDispatchStatus } : {}),
     });
     return { dispatches: list, total: list.length };
   });
@@ -979,7 +1298,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   // Onda 13: Prontidão Comercial, Piloto Supervisionado e Ficha Consolidada
   // =========================================================================
 
-  app.get("/api/commercial/readiness", async (req) => {
+  app.get("/api/commercial/readiness", async () => {
     const items = await offerCatalog.listItems(store.workspace.id);
     const report = evaluateCommercialReadiness(items, store.workspace.id);
     return report;
@@ -994,7 +1313,18 @@ export function buildApp(ctx: AppContext): FastifyInstance {
         icpStore,
         offerCatalog,
       });
-      return dossier;
+      // ABS05-T03: confiança por campo no dossiê (verified | inferred | missing).
+      const fields = dossier as unknown as Record<string, unknown>;
+      const present = Object.keys(fields).filter((k) => fields[k] !== undefined && fields[k] !== null && fields[k] !== "");
+      const allFields = DOSSIER_COMPLETENESS_FIELDS.map((f) => f.field);
+      const direct = ["cnpj", "razaoSocial", "cnae", "municipio", "uf", "situacao"];
+      const confidence = buildConfidenceMap({
+        verifiedFields: present.filter((f) => direct.includes(f)),
+        inferredFields: present.filter((f) => !direct.includes(f)),
+        allFields,
+      });
+      const completeness = dossierCompleteness(fields);
+      return { ...exportDossierWithConfidence({ dossier: fields, confidence }), _completeness: completeness };
     } catch (e) {
       return reply.code(404).send({ error: (e as Error).message });
     }
@@ -1128,7 +1458,8 @@ export function buildApp(ctx: AppContext): FastifyInstance {
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     });
-    reply.raw.write(`event: hello\ndata: ${JSON.stringify({ mode: "mock", simulated: true, persistence: ctx.persistence ?? "memory" })}\n\n`);
+    // GENESIS G02: hello honesto — antes mode:"mock"/simulated:true fixos.
+    reply.raw.write(`event: hello\ndata: ${JSON.stringify({ mode: ctx.persistence === "postgres" ? "postgres" : "mock", aiMode: aiGateway.status().mode, simulated: aiGateway.status().mode !== "real", persistence: ctx.persistence ?? "memory" })}\n\n`);
     const unsub = eventBus.subscribe((event) => {
       reply.raw.write(`id: ${event.eventId}\nevent: ${event.eventType}\ndata: ${JSON.stringify(event)}\n\n`);
     });
@@ -1143,6 +1474,228 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   });
 
   app.get("/api/metrics", async () => metricsSnapshot());
+
+  // ================= Onda 21 — Analytics comercial (ABS04) =================
+  // Todas as métricas são derivadas das fontes já escopadas por workspaceId
+  // (empresas, oportunidades, timeline, ledger de custos). O funil devolve
+  // também a reconciliação independente (reconcileFunnel) — se `ok` for
+  // false, os números NÃO reconciliam e o cliente deve desconfiar.
+  async function loadAnalyticsInputs() {
+    const allCompanies: { id: string; fonte: string; reviewStatus: string }[] = [];
+    let page = 1;
+    for (;;) {
+      const res = await companies.listCompanies({ page, pageSize: 200 });
+      allCompanies.push(...res.items);
+      if (res.items.length < 200 || allCompanies.length >= res.total) break;
+      page += 1;
+    }
+    const allOpportunities: {
+      id: string;
+      companyId?: string | undefined;
+      leadId?: string | undefined;
+      source?: string | undefined;
+      createdAt: string;
+      approvedAt?: string | undefined;
+      currentAgentId?: string | undefined;
+    }[] = [];
+    page = 1;
+    for (;;) {
+      const res = await opportunities.listOpportunities({ page, pageSize: 200 });
+      allOpportunities.push(...res.items);
+      if (res.items.length < 200 || allOpportunities.length >= res.total) break;
+      page += 1;
+    }
+    const events = await timelineStore.listAll(wsId);
+    const usagePage = await costs.usage({ limit: 500 });
+    return { allCompanies, allOpportunities, events, usage: usagePage.items };
+  }
+
+  app.get("/api/analytics/funnel", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const { allCompanies, allOpportunities, events, usage } = await loadAnalyticsInputs();
+    const funnel = buildFunnel(wsId, allCompanies, allOpportunities, events, usage);
+    const reconciliation = reconcileFunnel(allCompanies, allOpportunities, events, funnel);
+    return { funnel, reconciliation };
+  });
+
+  app.get("/api/analytics/cohort", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const { allOpportunities, events } = await loadAnalyticsInputs();
+    return { workspaceId: wsId, cohorts: buildCohorts(allOpportunities, events) };
+  });
+
+  app.get("/api/analytics/stage-times", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const { allOpportunities } = await loadAnalyticsInputs();
+    const histories = await Promise.all(
+      allOpportunities.map((o) => opportunities.opportunityHistory(o.id)),
+    );
+    return {
+      workspaceId: wsId,
+      stageTimes: buildStageTimes(
+        histories.map((h) =>
+          h.map((e) => ({ opportunityId: e.opportunityId, toStage: e.toStage, occurredAt: e.occurredAt, action: e.action })),
+        ),
+      ),
+    };
+  });
+
+  app.get("/api/analytics/export", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const format = ((req.query as { format?: string } | undefined)?.format ?? "csv").toLowerCase();
+    if (format !== "csv") {
+      return reply.code(400).send({ error: "format inválido — só csv nesta onda (PDF sem gerador local sem custo)" });
+    }
+    const { allCompanies, allOpportunities, events, usage } = await loadAnalyticsInputs();
+    const funnel = buildFunnel(wsId, allCompanies, allOpportunities, events, usage);
+    const cohorts = buildCohorts(allOpportunities, events);
+    const histories = await Promise.all(allOpportunities.map((o) => opportunities.opportunityHistory(o.id)));
+    const stageTimes = buildStageTimes(
+      histories.map((h) =>
+        h.map((e) => ({ opportunityId: e.opportunityId, toStage: e.toStage, occurredAt: e.occurredAt, action: e.action })),
+      ),
+    );
+    const reconciliation = reconcileFunnel(allCompanies, allOpportunities, events, funnel);
+    if (!reconciliation.ok) {
+      return reply
+        .code(500)
+        .send({ error: "números não reconciliam com as fontes", mismatches: reconciliation.mismatches });
+    }
+    const csv = buildExecutiveCsv({ funnel, cohorts, stageTimes });
+    return reply
+      .type("text/csv; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="bgo-relatorio-executivo-${wsId}.csv"`)
+      .send(csv);
+  });
+
+  // ================= Onda 22 — Config por workspace (ABS04) =================
+  app.get("/api/workspace/config", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const config = await workspaceConfigStore.get(wsId);
+    return { config: config ?? defaultWorkspaceConfig(wsId, actor.id) };
+  });
+
+  app.put("/api/workspace/config", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    if (!canManageWorkspace(actor.role)) {
+      await audit(actor.id, "workspace.config.update", "WorkspaceConfig", wsId, randomUUID(), "denied", { role: actor.role });
+      return reply.code(403).send({ error: "só owner/admin pode alterar a config do workspace" });
+    }
+    const body = (req.body ?? {}) as {
+      icpProfileId?: string;
+      tariffsVersion?: string;
+      allowedProviders?: string[];
+      budgets?: { dailyUnits?: number; monthlyUnits?: number };
+    };
+    const errors = validateWorkspaceConfig(body);
+    if (errors.length > 0) return reply.code(400).send({ error: "config inválida", errors });
+    const current = (await workspaceConfigStore.get(wsId)) ?? defaultWorkspaceConfig(wsId, actor.id);
+    const updated = await workspaceConfigStore.upsert(applyWorkspaceConfigUpdate(current, body, actor.id));
+    await audit(actor.id, "workspace.config.update", "WorkspaceConfig", wsId, randomUUID(), "allowed", {
+      allowedProviders: updated.allowedProviders,
+      budgets: updated.budgets,
+    });
+    return { config: updated };
+  });
+
+  // ---- NEXUS N11 — hardening onda 18 (sem credencial externa autorizada) ----
+  // G172 segue BLOQUEADO (sem credencial: nenhuma chamada real é feita). No
+  // lugar do piloto com inferência real, a onda 18 prevê hardening: métricas
+  // de host, rate-limit por agente (no gateway), alertas de orçamento
+  // proativos e monitoramento de saúde API/worker. Tudo abaixo é disso.
+  const startedAt = ctx.startedAt ?? Date.now();
+
+  /** Probe do Ollama local (127.0.0.1:11434) com timeout curto — nunca trava a rota. */
+  async function probeOllama(): Promise<{ reachable: boolean; latencyMs: number; models?: number; error?: string }> {
+    const t0 = Date.now();
+    try {
+      const res = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(2000) });
+      const latencyMs = Date.now() - t0;
+      if (!res.ok) return { reachable: false, latencyMs, error: `HTTP ${res.status}` };
+      const body = (await res.json().catch(() => ({}))) as { models?: unknown[] };
+      return { reachable: true, latencyMs, models: Array.isArray(body.models) ? body.models.length : 0 };
+    } catch (e) {
+      return { reachable: false, latencyMs: Date.now() - t0, error: (e as Error).message };
+    }
+  }
+
+  app.get("/api/ops/host", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const mem = process.memoryUsage();
+    const ollama = await probeOllama();
+    return {
+      cpu: { cores: os.cpus().length, model: os.cpus()[0]?.model ?? "desconhecido", loadavg: os.loadavg() },
+      memory: {
+        totalMb: Math.round(os.totalmem() / 1024 / 1024),
+        freeMb: Math.round(os.freemem() / 1024 / 1024),
+        usedMb: Math.round((os.totalmem() - os.freemem()) / 1024 / 1024),
+      },
+      process: { rssMb: Math.round(mem.rss / 1024 / 1024), heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024) },
+      uptimeSec: Math.floor(process.uptime()),
+      node: process.version,
+      platform: os.platform(),
+      ollama,
+      note: "Ollama indisponível = inferência local fora do ar; o gateway segue no mock SIMULADO (sem custo, sem PII externa).",
+    };
+  });
+
+  app.get("/api/ops/health", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const queue = ctx.queue;
+    const [counts, heartbeat, registry, budget] = await Promise.all([
+      queue ? queue.counts().catch(() => null) : Promise.resolve(null),
+      queue ? queue.readHeartbeat().catch(() => null) : Promise.resolve(null),
+      aiGateway.router.getRegistry(),
+      costs.budgetStatus(),
+    ]);
+    const heartbeatAgeSec = heartbeat ? Math.max(0, Math.floor((Date.now() - new Date(heartbeat.at).getTime()) / 1000)) : null;
+    const dlqDepth =
+      counts !== null ? Object.values(counts.dlq).reduce<number>((a, v) => a + (v ?? 0), 0) : null;
+    return {
+      api: {
+        uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+        persistence: ctx.persistence ?? "memory",
+        mode: aiGateway.status().mode,
+        simulated: aiGateway.status().mode !== "real",
+      },
+      queue: {
+        configured: queue !== undefined,
+        backend: queue?.backend ?? null,
+        counts,
+        dlqDepth,
+      },
+      worker: {
+        heartbeat,
+        heartbeatAgeSec,
+        // null = sem observabilidade (fila não configurada); false = heartbeat velho/ausente.
+        alive: queue === undefined ? null : heartbeat !== null && heartbeatAgeSec !== null && heartbeatAgeSec <= 30,
+      },
+      ai: {
+        mode: aiGateway.status().mode,
+        activeProviderId: registry.activeProviderId,
+        agentRateLimits: aiGateway.router.agentRateLimitStatus(),
+      },
+      budget: {
+        blocked: budget.blocked,
+        daily: budget.daily,
+        monthly: budget.monthly,
+        ...(budget.reason !== undefined ? { reason: budget.reason } : {}),
+      },
+      // G172: sem credencial externa autorizada, inferência real é BLOQUEADA (não "pendente").
+      g172: {
+        status: "BLOQUEADO",
+        reason: "sem credencial externa autorizada (Groq/Gemini/OpenRouter/Cloudflare) — nenhuma chamada real é feita; modo SIMULADO",
+      },
+    };
+  });
 
   // ---- Status dos provedores de IA (transparência: sempre declara modo) ----
   app.get("/api/ai/status", async () => ({
@@ -1208,7 +1761,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.post("/api/ai/meridian-diagnose", async (req, reply) => {
     const actor = await requireAuth(req, reply);
     if (!actor) return;
-    if (!limiter.hit(`ai-diagnose:${actor.id}`, 20, 60 * 60 * 1000)) {
+    if (!(await centralLimiter.check("ai-diagnose", actor.id)).allowed) {
       return reply.code(429).send({ error: "limite de diagnósticos por hora atingido" });
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -1253,7 +1806,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   app.post("/api/ai/agent-task", async (req, reply) => {
     const actor = await requireAuth(req, reply);
     if (!actor) return;
-    if (!limiter.hit(`ai-task:${actor.id}`, 20, 60 * 60 * 1000)) {
+    if (!(await centralLimiter.check("ai-task", actor.id)).allowed) {
       return reply.code(429).send({ error: "limite de tarefas de IA por hora atingido" });
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -1268,6 +1821,12 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     }
     const missionId = typeof body.missionId === "string" ? body.missionId : undefined;
     const correlationId = randomUUID();
+    const missionType =
+      typeof body.missionType === "string" &&
+      ["opportunity-prospecting", "lead-qualification", "demo-flow", "cadence-followup"].includes(body.missionType)
+        ? (body.missionType as "opportunity-prospecting" | "lead-qualification" | "demo-flow" | "cadence-followup")
+        : undefined;
+    const preferredProvider = typeof body.preferredProvider === "string" ? body.preferredProvider : undefined;
     const budget = await costs.assertBudget();
     if (!budget.allowed) {
       await audit(actor.id, "ai.budget_blocked", "AiUsage", "budget", correlationId, "denied", { reason: budget.reason });
@@ -1278,11 +1837,14 @@ export function buildApp(ctx: AppContext): FastifyInstance {
       input,
       ...(missionId !== undefined ? { missionId } : {}),
       correlationId,
+      ...(missionType !== undefined ? { missionType } : {}),
+      ...(preferredProvider !== undefined ? { preferredProvider } : {}),
       ...(Array.isArray(body.approvedClaims) ? { approvedClaims: body.approvedClaims.filter((c): c is string => typeof c === "string") } : {}),
     });
     await audit(actor.id, "ai.agent_task", agentId, agentId, correlationId, result.ok ? "allowed" : "denied", {
       simulated: result.simulated, provider: result.provider, model: result.model,
-      promptVersion: result.promptVersion, rejectedReason: result.rejectedReason ?? null,
+      promptVersion: result.promptVersion, missionType: result.missionType, fallbackUsed: result.fallbackUsed,
+      rejectedReason: result.rejectedReason ?? null,
     });
     return { ...result, correlationId };
   });
@@ -1487,6 +2049,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
         justification,
         correlationId,
         ownerId: act.id,
+        ...(typeof body.leadId === "string" && body.leadId ? { leadId: body.leadId } : {}),
       });
       if (result.created) {
         await audit(act.id, "opportunity.create", "Opportunity", result.opportunity.id, correlationId, "allowed", {
@@ -1899,6 +2462,9 @@ export function buildApp(ctx: AppContext): FastifyInstance {
           opportunities,
           icpStore,
           offerCatalog,
+          // Onda 16/28 (ABS02): agentTask em steps + memória comercial.
+          aiGateway,
+          memoryStore,
           diagnoseHook: async ({ company, missionId, correlationId: cid }) => {
             const diag = await meridianDiagnose(aiGateway, {
               company: company.razaoSocial,
@@ -1981,6 +2547,41 @@ export function buildApp(ctx: AppContext): FastifyInstance {
   });
 
   app.get("/api/costs/tariffs", async () => costs.tariffs());
+
+  // ---- NEXUS N11 — alertas proativos de orçamento (hardening onda 18) ----
+  // warning ≥80% do teto, critical ≥100% (bloqueio). Sem teto configurado o
+  // endpoint responde info honesto em vez de inventar um limite. Registros
+  // simulated=true nunca entram nas somas (ver CostLedger.budgetStatus).
+  app.get("/api/costs/alerts", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const budget = await costs.budgetStatus();
+    type Alert = { level: "info" | "warning" | "critical"; scope: "daily" | "monthly" | "budget"; used: number | null; limit: number | null; percent: number | null; message: string };
+    const alerts: Alert[] = [];
+    const check = (scope: "daily" | "monthly", used: number, limit: number | null) => {
+      if (limit === null) return;
+      const percent = limit === 0 ? 100 : Math.round((used / limit) * 1000) / 10;
+      if (used >= limit) {
+        alerts.push({ level: "critical", scope, used, limit, percent, message: `orçamento ${scope === "daily" ? "diário" : "mensal"} excedido (${used}/${limit} costUnits) — novas inferências reais são bloqueadas` });
+      } else if (percent >= 80) {
+        alerts.push({ level: "warning", scope, used, limit, percent, message: `orçamento ${scope === "daily" ? "diário" : "mensal"} em ${percent}% do teto (${used}/${limit} costUnits)` });
+      }
+    };
+    check("daily", budget.daily.used, budget.daily.limit);
+    check("monthly", budget.monthly.used, budget.monthly.limit);
+    if (budget.daily.limit === null && budget.monthly.limit === null) {
+      alerts.push({
+        level: "info", scope: "budget", used: null, limit: null, percent: null,
+        message: "sem teto de orçamento configurado (BGO_BUDGET_DAILY_UNITS/BGO_BUDGET_MONTHLY_UNITS) — alertas proativos desativados; o teto R$ 0 de gasto externo segue valendo no gateway",
+      });
+    }
+    return {
+      alerts,
+      budget,
+      thresholds: { warningPercent: 80, criticalPercent: 100 },
+      note: "alertas proativos: warning ≥80%, critical ≥100% do teto; consumo simulado nunca soma no orçamento real",
+    };
+  });
 
   app.post("/api/costs/tariffs", async (req, reply) => {
     const act = actor(req);
@@ -2073,6 +2674,768 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     publisher.start();
     app.addHook("onClose", async () => { await publisher.stop(); });
   }
+
+  // ================= Onda 19 — Cadência comercial supervisionada (ABS03) =================
+  // Estados: pending → drafted → approved → scheduled. Nenhum rascunho sai
+  // sem `approved`; opt-out bloqueia até o rascunho; o vencimento respeita
+  // quiet hours e o job BullMQ sobrevive a restart (fila bgo-cadence).
+  function requireOperatorRole(req: FastifyRequest, reply: FastifyReply): boolean {
+    const role = actor(req).role;
+    if (role !== "owner" && role !== "operator" && role !== "approver") {
+      void reply.code(403).send({ error: "papel insuficiente (owner/operator/approver)" });
+      return false;
+    }
+    return true;
+  }
+
+  /** Valida windowPolicy do body (parcial; o resto usa o padrão). */
+  function parseWindowPolicy(
+    raw: Record<string, unknown> | undefined,
+  ): { ok: true; value?: import("@bgo/commercial").CadenceWindowPolicy } | { ok: false; error: string } {
+    if (raw === undefined) return { ok: true };
+    const hour = (v: unknown): number | undefined =>
+      typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 23 ? v : undefined;
+    const start = raw.quietStartHour === undefined ? 20 : hour(raw.quietStartHour);
+    const end = raw.quietEndHour === undefined ? 8 : hour(raw.quietEndHour);
+    if (start === undefined || end === undefined) {
+      return { ok: false, error: "windowPolicy.quietStartHour/quietEndHour devem ser inteiros 0–23" };
+    }
+    if (raw.timezone !== undefined && typeof raw.timezone !== "string") {
+      return { ok: false, error: "windowPolicy.timezone deve ser string IANA" };
+    }
+    if (raw.businessDaysOnly !== undefined && typeof raw.businessDaysOnly !== "boolean") {
+      return { ok: false, error: "windowPolicy.businessDaysOnly deve ser boolean" };
+    }
+    return {
+      ok: true,
+      value: {
+        timezone: typeof raw.timezone === "string" ? raw.timezone : "America/Sao_Paulo",
+        quietStartHour: start,
+        quietEndHour: end,
+        businessDaysOnly: typeof raw.businessDaysOnly === "boolean" ? raw.businessDaysOnly : true,
+      },
+    };
+  }
+
+  app.post("/api/opportunities/:id/cadence", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const opp = await opportunities.getOpportunity((req.params as { id: string }).id);
+    if (!opp) return reply.code(404).send({ error: "oportunidade não encontrada" });
+    const correlationId = randomUUID();
+    const body = (req.body ?? {}) as { windowPolicy?: Record<string, unknown> };
+    const policy = parseWindowPolicy(body.windowPolicy);
+    if (!policy.ok) return reply.code(400).send({ error: policy.error });
+    const cadence = await cadenceStore.enroll({
+      workspaceId: wsId,
+      opportunityId: opp.id,
+      ...(opp.leadId !== undefined ? { leadId: opp.leadId } : {}),
+      ...(policy.value !== undefined ? { windowPolicy: policy.value } : {}),
+    });
+    await audit(actor(req).id, "cadence.enroll", "Cadence", cadence.id, correlationId, "allowed", { opportunityId: opp.id });
+    return reply.code(201).send(cadence);
+  });
+
+  app.get("/api/opportunities/:id/cadence", async (req, reply) => {
+    const cadence = await cadenceStore.getByOpportunity((req.params as { id: string }).id);
+    if (!cadence) return reply.code(404).send({ error: "cadência não encontrada para esta oportunidade" });
+    return cadence;
+  });
+
+  app.post("/api/opportunities/:id/cadence/draft", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const cadence = await cadenceStore.getByOpportunity((req.params as { id: string }).id);
+    if (!cadence) return reply.code(404).send({ error: "cadência não encontrada para esta oportunidade" });
+    // Opt-out bloqueia até o rascunho: titular suprimido ou cadência suprimida.
+    const suppressedLead =
+      cadence.leadId !== undefined ? (await store.getLead(cadence.leadId).catch(() => undefined))?.suppressedAt !== undefined : false;
+    if (suppressedLead || cadence.state === "suppressed") {
+      await timelineStore.append({
+        workspaceId: wsId,
+        opportunityId: cadence.opportunityId,
+        ...(cadence.leadId !== undefined ? { leadId: cadence.leadId } : {}),
+        kind: "followup_blocked",
+        actor: actor(req).id,
+        details: { reason: "titular suprimido (opt-out)", cadenceId: cadence.id },
+        correlationId,
+      });
+      await audit(actor(req).id, "cadence.draft", "Cadence", cadence.id, correlationId, "denied", { reason: "opt-out" });
+      return reply.code(409).send({ error: "rascunho bloqueado: titular suprimido (opt-out)" });
+    }
+    try {
+      const updated = await cadenceStore.transition(cadence.id, "drafted");
+      await timelineStore.append({
+        workspaceId: wsId,
+        opportunityId: cadence.opportunityId,
+        ...(cadence.leadId !== undefined ? { leadId: cadence.leadId } : {}),
+        kind: "draft_created",
+        actor: actor(req).id,
+        details: { cadenceId: cadence.id },
+        correlationId,
+      });
+      await audit(actor(req).id, "cadence.draft", "Cadence", cadence.id, correlationId, "allowed", {});
+      return updated;
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post("/api/opportunities/:id/cadence/approve", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const cadence = await cadenceStore.getByOpportunity((req.params as { id: string }).id);
+    if (!cadence) return reply.code(404).send({ error: "cadência não encontrada para esta oportunidade" });
+    try {
+      const updated = await cadenceStore.transition(cadence.id, "approved");
+      await timelineStore.append({
+        workspaceId: wsId,
+        opportunityId: cadence.opportunityId,
+        ...(cadence.leadId !== undefined ? { leadId: cadence.leadId } : {}),
+        kind: "draft_approved",
+        actor: actor(req).id,
+        details: { cadenceId: cadence.id },
+        correlationId,
+      });
+      await audit(actor(req).id, "cadence.approve", "Cadence", cadence.id, correlationId, "allowed", {});
+      return updated;
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post("/api/opportunities/:id/cadence/schedule", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const cadence = await cadenceStore.getByOpportunity((req.params as { id: string }).id);
+    if (!cadence) return reply.code(404).send({ error: "cadência não encontrada para esta oportunidade" });
+    if (cadence.state !== "approved") {
+      return reply.code(409).send({ error: `agendamento exige estado approved (atual: ${cadence.state})` });
+    }
+    if (!ctx.cadenceQueue) {
+      return reply.code(503).send({ error: "fila de cadência indisponível (sem Redis)" });
+    }
+    // Consentimento exigido antes de qualquer contato futuro.
+    if (cadence.leadId !== undefined) {
+      const gate = await requireConsentForChannel(consentStore, wsId, cadence.leadId, "email");
+      if (!gate.ok) {
+        await timelineStore.append({
+          workspaceId: wsId,
+          opportunityId: cadence.opportunityId,
+          leadId: cadence.leadId,
+          kind: "followup_blocked",
+          actor: actor(req).id,
+          details: { reason: gate.reason, cadenceId: cadence.id },
+          correlationId,
+        });
+        await audit(actor(req).id, "cadence.schedule", "Cadence", cadence.id, correlationId, "denied", { reason: gate.reason });
+        return reply.code(409).send({ error: `agendamento bloqueado: ${gate.reason}` });
+      }
+    }
+    const body = (req.body ?? {}) as { followUpAt?: string };
+    const requested = body.followUpAt !== undefined ? new Date(body.followUpAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+    if (Number.isNaN(requested.getTime())) return reply.code(400).send({ error: "followUpAt inválido" });
+    const allowed = nextAllowedTime(requested, cadence.windowPolicy);
+    const delayMs = allowed.getTime() - Date.now();
+    const { jobId } = await ctx.cadenceQueue.scheduleFollowUp(
+      {
+        cadenceId: cadence.id,
+        opportunityId: cadence.opportunityId,
+        ...(cadence.leadId !== undefined ? { leadId: cadence.leadId } : {}),
+        correlationId,
+        nextFollowUpAt: allowed.toISOString(),
+      },
+      delayMs,
+    );
+    const updated = await cadenceStore.transition(cadence.id, "scheduled", {
+      nextFollowUpAt: allowed.toISOString(),
+      jobId,
+    });
+    await timelineStore.append({
+      workspaceId: wsId,
+      opportunityId: cadence.opportunityId,
+      ...(cadence.leadId !== undefined ? { leadId: cadence.leadId } : {}),
+      kind: "followup_scheduled",
+      actor: actor(req).id,
+      details: { cadenceId: cadence.id, jobId, nextFollowUpAt: allowed.toISOString() },
+      correlationId,
+    });
+    await audit(actor(req).id, "cadence.schedule", "Cadence", cadence.id, correlationId, "allowed", { jobId });
+    return updated;
+  });
+
+  app.post("/api/opportunities/:id/cadence/cancel-schedule", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const cadence = await cadenceStore.getByOpportunity((req.params as { id: string }).id);
+    if (!cadence) return reply.code(404).send({ error: "cadência não encontrada para esta oportunidade" });
+    if (cadence.state !== "scheduled") {
+      return reply.code(409).send({ error: `cancelamento exige estado scheduled (atual: ${cadence.state})` });
+    }
+    if (ctx.cadenceQueue && cadence.jobId) await ctx.cadenceQueue.cancelScheduled(cadence.jobId).catch(() => undefined);
+    const updated = await cadenceStore.transition(cadence.id, "pending");
+    await audit(actor(req).id, "cadence.cancel_schedule", "Cadence", cadence.id, correlationId, "allowed", {});
+    return updated;
+  });
+
+  app.post("/api/leads/:id/opt-out", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    const updated = await store.updateLead(lead.id, { status: "suppressed", suppressedAt: new Date().toISOString() });
+    // Propagação: revoga o consentimento em todos os canais...
+    for (const channel of CONSENT_CHANNELS) {
+      await consentStore.record({
+        workspaceId: wsId,
+        leadId: lead.id,
+        channel,
+        granted: false,
+        provenance: { source: "opt-out", actor: actor(req).id, legalBasis: "consentimento", at: new Date().toISOString() },
+      });
+    }
+    // ...e suprime (cancelando jobs agendados) as cadências do titular.
+    const opps = await opportunitiesOfLead(lead.id);
+    let suppressedCadences = 0;
+    for (const opp of opps) {
+      const cadence = await cadenceStore.getByOpportunity(opp.id);
+      if (!cadence || cadence.state === "suppressed" || cadence.state === "completed") continue;
+      if (cadence.state === "scheduled" && ctx.cadenceQueue && cadence.jobId) {
+        await ctx.cadenceQueue.cancelScheduled(cadence.jobId).catch(() => undefined);
+      }
+      await cadenceStore.transition(cadence.id, "suppressed");
+      suppressedCadences += 1;
+    }
+    await timelineStore.append({
+      workspaceId: wsId,
+      leadId: lead.id,
+      kind: "opt-out",
+      actor: actor(req).id,
+      details: { suppressedCadences },
+      correlationId,
+    });
+    await audit(actor(req).id, "privacy.opt_out", "Lead", lead.id, correlationId, "allowed", { suppressedCadences });
+    return { lead: updated, suppressedCadences };
+  });
+
+  app.get("/api/cadence/report", async (req) => {
+    const query = (req.query ?? {}) as { week?: string };
+    const weekStart = query.week !== undefined ? new Date(`${query.week}T00:00:00.000Z`) : mondayOfWeek(new Date());
+    if (Number.isNaN(weekStart.getTime())) throw new Error("parâmetro week inválido (use YYYY-MM-DD)");
+    const cadences = await cadenceStore.list(wsId);
+    const events = await timelineStore.listAll(wsId);
+    return buildWeeklyCadenceReport(
+      cadences,
+      events.map((e) => ({ kind: e.kind, occurredAt: e.occurredAt })),
+      weekStart,
+    );
+  });
+
+  // ABS04 (Onda 21/22): lista de cadências do workspace — a UI usa esta
+  // rota única em vez de um GET por oportunidade (que devolvia 404 para
+  // cada oportunidade sem cadência e poluía o console do navegador).
+  app.get("/api/cadences", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    return { cadences: await cadenceStore.list(wsId) };
+  });
+
+  // ================= Onda 20 — Timeline + direitos do titular (LGPD) (ABS03) =================
+  app.get("/api/opportunities/:id/timeline", async (req, reply) => {
+    const opp = await opportunities.getOpportunity((req.params as { id: string }).id);
+    if (!opp) return reply.code(404).send({ error: "oportunidade não encontrada" });
+    return { opportunityId: opp.id, events: await timelineStore.listByOpportunity(wsId, opp.id) };
+  });
+
+  app.get("/api/leads/:id/timeline", async (req, reply) => {
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    return { leadId: lead.id, events: await timelineStore.listByLead(wsId, lead.id) };
+  });
+
+  app.get("/api/privacy/leads/:id/export", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    const opps = await opportunitiesOfLead(lead.id);
+    const memories = (
+      await Promise.all(opps.map((o) => memoryStore.get(o.id)))
+    ).filter((m): m is NonNullable<typeof m> => m !== undefined);
+    const embeddings = await subjectEmbeddingEntries(lead, opps, memories);
+    const exp = buildSubjectExport({
+      lead,
+      opportunities: opps,
+      opportunityMemory: memories,
+      embeddings,
+      consents: await consentStore.listByLead(wsId, lead.id),
+      timeline: await timelineStore.listByLead(wsId, lead.id),
+    });
+    await timelineStore.append({
+      workspaceId: wsId,
+      leadId: lead.id,
+      kind: "export",
+      actor: actor(req).id,
+      details: { counts: exp.counts },
+      correlationId,
+    });
+    await audit(actor(req).id, "privacy.export", "Lead", lead.id, correlationId, "allowed", { ...exp.counts });
+    return exp;
+  });
+
+  app.patch("/api/privacy/leads/:id", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const checked = validateCorrectionPatch(body);
+    if (!checked.ok) return reply.code(400).send({ error: checked.error });
+    const updated = await store.updateLead(lead.id, checked.patch);
+    await timelineStore.append({
+      workspaceId: wsId,
+      leadId: lead.id,
+      kind: "correction",
+      actor: actor(req).id,
+      details: { fields: Object.keys(checked.patch) },
+      correlationId,
+    });
+    await audit(actor(req).id, "privacy.correction", "Lead", lead.id, correlationId, "allowed", { fields: Object.keys(checked.patch) });
+    return updated;
+  });
+
+  app.delete("/api/privacy/leads/:id", async (req, reply) => {
+    const act = actor(req);
+    if (act.role !== "owner") {
+      await audit(act.id, "privacy.deletion", "Lead", (req.params as { id: string }).id, randomUUID(), "denied", { role: act.role });
+      return reply.code(403).send({ error: "exclusão do titular exige papel owner" });
+    }
+    const correlationId = randomUUID();
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    const opps = await opportunitiesOfLead(lead.id);
+    const memories = (
+      await Promise.all(opps.map((o) => memoryStore.get(o.id)))
+    ).filter((m): m is NonNullable<typeof m> => m !== undefined);
+    const embeddings = await subjectEmbeddingEntries(lead, opps, memories);
+    // Apaga memória e embeddings do titular; a timeline/auditoria append-only
+    // é PRESERVADA (com PII redigida na escrita) — base legal de auditoria.
+    let deletedMemory = 0;
+    for (const opp of opps) {
+      if (await memoryStore.delete(opp.id)) deletedMemory += 1;
+    }
+    let deletedEmbeddings = 0;
+    for (const entry of embeddings) {
+      if (await embeddingCache.delete(entry.key)) deletedEmbeddings += 1;
+    }
+    const anonymized = await store.updateLead(lead.id, anonymizeLeadPatch());
+    await timelineStore.append({
+      workspaceId: wsId,
+      leadId: lead.id,
+      kind: "deletion",
+      actor: act.id,
+      details: { deletedMemory, deletedEmbeddings, auditPreserved: true },
+      correlationId,
+    });
+    await audit(act.id, "privacy.deletion", "Lead", lead.id, correlationId, "allowed", { deletedMemory, deletedEmbeddings });
+    return { lead: anonymized, deleted: { opportunities: opps.length, memory: deletedMemory, embeddings: deletedEmbeddings } };
+  });
+
+  app.post("/api/privacy/leads/:id/consent", async (req, reply) => {
+    if (!requireOperatorRole(req, reply)) return;
+    const correlationId = randomUUID();
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    const body = (req.body ?? {}) as { channel?: string; granted?: boolean; legalBasis?: string; source?: string };
+    if (typeof body.channel !== "string" || !(CONSENT_CHANNELS as readonly string[]).includes(body.channel)) {
+      return reply.code(400).send({ error: `channel deve ser um de: ${CONSENT_CHANNELS.join(", ")}` });
+    }
+    if (typeof body.granted !== "boolean") return reply.code(400).send({ error: "granted deve ser boolean" });
+    const channel = body.channel as ConsentChannel;
+    const rec = await consentStore.record({
+      workspaceId: wsId,
+      leadId: lead.id,
+      channel,
+      granted: body.granted,
+      provenance: {
+        source: typeof body.source === "string" && body.source ? body.source.slice(0, 120) : "api-consentimento",
+        actor: actor(req).id,
+        legalBasis: typeof body.legalBasis === "string" && body.legalBasis ? body.legalBasis.slice(0, 120) : "consentimento",
+        at: new Date().toISOString(),
+      },
+    });
+    await timelineStore.append({
+      workspaceId: wsId,
+      leadId: lead.id,
+      kind: body.granted ? "consent_granted" : "consent_revoked",
+      actor: actor(req).id,
+      details: { channel },
+      correlationId,
+    });
+    await audit(actor(req).id, "privacy.consent", "Lead", lead.id, correlationId, "allowed", { channel, granted: body.granted });
+    return reply.code(201).send(rec);
+  });
+
+  app.get("/api/privacy/leads/:id/consent", async (req, reply) => {
+    const lead = await store.getLead((req.params as { id: string }).id);
+    if (!lead) return reply.code(404).send({ error: "lead não encontrado" });
+    const history = await consentStore.listByLead(wsId, lead.id);
+    const latest: Partial<Record<ConsentChannel, (typeof history)[number]>> = {};
+    for (const channel of CONSENT_CHANNELS) {
+      const rec = await consentStore.latest(wsId, lead.id, channel);
+      if (rec) latest[channel] = rec;
+    }
+    return { leadId: lead.id, latest, history };
+  });
+
+  app.get("/api/privacy/retention", async () => {
+    return { policies: await retentionStore.list(wsId) };
+  });
+
+  app.put("/api/privacy/retention", async (req, reply) => {
+    const act = actor(req);
+    if (act.role !== "owner") {
+      await audit(act.id, "privacy.retention", "RetentionPolicy", "n/a", randomUUID(), "denied", { role: act.role });
+      return reply.code(403).send({ error: "retenção exige papel owner" });
+    }
+    const body = (req.body ?? {}) as { dataType?: string; retentionDays?: number | null };
+    const validTypes: readonly string[] = ["lead", "opportunity-memory", "embedding", "timeline", "consent"];
+    if (typeof body.dataType !== "string" || !validTypes.includes(body.dataType)) {
+      return reply.code(400).send({ error: `dataType deve ser um de: ${validTypes.join(", ")}` });
+    }
+    if (body.retentionDays !== null && (typeof body.retentionDays !== "number" || !Number.isInteger(body.retentionDays) || body.retentionDays < 0)) {
+      return reply.code(400).send({ error: "retentionDays deve ser inteiro >= 0 ou null (retenção legal)" });
+    }
+    const policy = await retentionStore.set(wsId, body.dataType as RetentionDataType, body.retentionDays ?? null);
+    await audit(act.id, "privacy.retention", "RetentionPolicy", body.dataType, randomUUID(), "allowed", { retentionDays: policy.retentionDays });
+    return policy;
+  });
+
+  app.post("/api/privacy/purge", async (req, reply) => {
+    const act = actor(req);
+    if (act.role !== "owner") {
+      await audit(act.id, "privacy.purge", "PurgeRecord", "n/a", randomUUID(), "denied", { role: act.role });
+      return reply.code(403).send({ error: "purge exige papel owner" });
+    }
+    const result = await purgeExpired({
+      workspaceId: wsId,
+      actor: act.id,
+      retention: retentionStore,
+      purgeStore,
+      memoryStore,
+      embeddingCache,
+      listLeads: () => store.listLeads(),
+      anonymizeLead: async (leadId: string) => {
+        const lead = await store.getLead(leadId);
+        if (lead) await store.updateLead(leadId, anonymizeLeadPatch());
+      },
+    });
+    await audit(act.id, "privacy.purge", "PurgeRecord", "retencao-expirada", randomUUID(), "allowed", {
+      purged: result.purged,
+      skippedLegalHold: result.skippedLegalHold,
+    });
+    return result;
+  });
+
+  app.get("/api/privacy/purges", async () => {
+    return { purges: await purgeStore.list(wsId) };
+  });
+
+  // ================= ABS05 — Ondas 23–27 =================
+  // Onda 23 (T01) — fonte CNPJ aberta: registro + filtros server-side.
+  // O conector está PLANEJADO (sem ingestão real nesta missão); a rota
+  // aplica os filtros e o dedup sobre linhas FORNECIDAS pelo chamador
+  // (amostra sintética), sem baixar a base.
+  app.get("/api/cnpj/source", async () => CNPJ_SOURCE_REGISTRY);
+
+  app.post("/api/cnpj/filter", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const body = (req.body ?? {}) as { filter?: CnpjServerFilter; rows?: { cnpj: string; razaoSocial: string; cnae: string; situacao: string; municipio: string; uf: string }[]; existingCnpjs?: string[] };
+    const filter: CnpjServerFilter = body.filter ?? {};
+    const rows = Array.isArray(body.rows) ? body.rows : [];
+    if (rows.length > 1000) return reply.code(400).send({ error: "amostra limitada a 1000 linhas por chamada" });
+    const existing = new Set(body.existingCnpjs ?? []);
+    const { matched, scanned, duplicates } = filterAndDedupCnpjRows(rows, filter, existing);
+    return {
+      mode: CNPJ_SOURCE_REGISTRY.mode,
+      sourceId: CNPJ_SOURCE_REGISTRY.id,
+      cutoffMonth: CNPJ_SOURCE_REGISTRY.cutoffMonth,
+      filter,
+      scanned,
+      matched: matched.length,
+      duplicatesSkipped: duplicates,
+      rows: matched,
+      provenance: { sourceId: CNPJ_SOURCE_REGISTRY.id, cutoffMonth: CNPJ_SOURCE_REGISTRY.cutoffMonth, filter },
+    };
+  });
+
+  // Onda 24 (T02) — biblioteca de claims e templates; Beacon monta rascunho.
+  app.get("/api/claims", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    return { claims: await claimsLibrary.listClaims(wsId) };
+  });
+
+  app.post("/api/claims", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { claimKey?: string; text?: string; category?: string; evidenceUrl?: string };
+    if (!b.claimKey || !b.text || !b.category) return reply.code(400).send({ error: "claimKey, text e category são obrigatórios" });
+    try {
+      const claim = await claimsLibrary.createClaim({ workspaceId: wsId, claimKey: b.claimKey, text: b.text, category: b.category, ...(b.evidenceUrl ? { evidenceUrl: b.evidenceUrl } : {}), createdBy: actor.id });
+      return reply.code(201).send(claim);
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post("/api/claims/:key/transition", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const key = (req.params as { key: string }).key;
+    const b = (req.body ?? {}) as { to?: string; reason?: string };
+    const to = b.to as "draft" | "review" | "approved" | "rejected" | undefined;
+    if (!to || !["draft", "review", "approved", "rejected"].includes(to)) return reply.code(400).send({ error: "to deve ser draft|review|approved|rejected" });
+    try {
+      return await claimsLibrary.transitionClaim({ workspaceId: wsId, claimKey: key, to, actor: actor.id, ...(b.reason ? { reason: b.reason } : {}) });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post("/api/claims/:key/update", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const key = (req.params as { key: string }).key;
+    const b = (req.body ?? {}) as { text?: string; evidenceUrl?: string };
+    if (!b.text) return reply.code(400).send({ error: "text é obrigatório" });
+    try {
+      return await claimsLibrary.updateClaim({ workspaceId: wsId, claimKey: key, text: b.text, updatedBy: actor.id, ...(b.evidenceUrl !== undefined ? { evidenceUrl: b.evidenceUrl } : {}) });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.get("/api/templates", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    return { templates: await claimsLibrary.listTemplates(wsId) };
+  });
+
+  app.post("/api/templates", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { templateKey?: string; personaId?: string; offerId?: string; channel?: string; subject?: string; body?: string; claimKeys?: string[] };
+    if (!b.templateKey || !b.personaId || !b.offerId || !b.channel || !b.body || !Array.isArray(b.claimKeys)) {
+      return reply.code(400).send({ error: "templateKey, personaId, offerId, channel, body e claimKeys são obrigatórios" });
+    }
+    if (!["email", "whatsapp", "phone"].includes(b.channel)) return reply.code(400).send({ error: "channel deve ser email|whatsapp|phone" });
+    try {
+      const t = await claimsLibrary.createTemplate({
+        workspaceId: wsId, templateKey: b.templateKey, personaId: b.personaId, offerId: b.offerId,
+        channel: b.channel as "email" | "whatsapp" | "phone",
+        ...(b.subject ? { subject: b.subject } : {}), body: b.body, claimKeys: b.claimKeys, createdBy: actor.id,
+      });
+      return reply.code(201).send(t);
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post("/api/templates/:key/transition", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const key = (req.params as { key: string }).key;
+    const b = (req.body ?? {}) as { to?: string };
+    const to = b.to as "draft" | "review" | "approved" | "rejected" | undefined;
+    if (!to || !["draft", "review", "approved", "rejected"].includes(to)) return reply.code(400).send({ error: "to deve ser draft|review|approved|rejected" });
+    try {
+      return await claimsLibrary.transitionTemplate({ workspaceId: wsId, templateKey: key, to, actor: actor.id });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.get("/api/templates/:key/diff", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const key = (req.params as { key: string }).key;
+    const q = req.query as { fromVersion?: string; toVersion?: string };
+    const t = await claimsLibrary.getTemplate(wsId, key);
+    if (!t) return reply.code(404).send({ error: "template não encontrado" });
+    const fromV = Number(q.fromVersion ?? 1);
+    const toV = Number(q.toVersion ?? t.version);
+    const versions = [...t.history, { ...t, history: undefined } as unknown as typeof t];
+    const from = versions.find((v) => v.version === fromV);
+    const to = versions.find((v) => v.version === toV);
+    if (!from || !to) return reply.code(404).send({ error: `versão não encontrada (disponíveis: ${versions.map((v) => v.version).join(", ")})` });
+    return { templateKey: key, fromVersion: fromV, toVersion: toV, diff: diffTemplateVersions(from.body, to.body) };
+  });
+
+  app.post("/api/beacon/draft", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { opportunityId?: string; templateKey?: string; dossier?: Record<string, string> };
+    if (!b.opportunityId || !b.templateKey || typeof b.dossier !== "object" || b.dossier === null) {
+      return reply.code(400).send({ error: "opportunityId, templateKey e dossier são obrigatórios" });
+    }
+    try {
+      const draft = await claimsLibrary.buildBeaconDraft({ workspaceId: wsId, opportunityId: b.opportunityId, templateKey: b.templateKey, dossier: b.dossier, createdBy: actor.id });
+      return reply.code(201).send(draft);
+    } catch (e) {
+      return reply.code(422).send({ error: (e as Error).message });
+    }
+  });
+
+  // Onda 25 (T03) — enriquecimento: verificação de domínio + completude.
+  app.post("/api/enrichment/verify-domain", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { domain?: string; allowUnsafe?: boolean };
+    if (!b.domain) return reply.code(400).send({ error: "domain é obrigatório" });
+    if (b.allowUnsafe === true) {
+      return reply.code(403).send({ error: "allowUnsafe exige autorização explícita fora desta missão (modo seguro apenas)" });
+    }
+    return verifyDomain(b.domain);
+  });
+
+  app.post("/api/enrichment/dossier", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { dossier?: Record<string, unknown>; verifiedFields?: string[]; inferredFields?: string[] };
+    if (typeof b.dossier !== "object" || b.dossier === null) return reply.code(400).send({ error: "dossier é obrigatório" });
+    const allFields = DOSSIER_COMPLETENESS_FIELDS.map((f) => f.field);
+    const confidence = buildConfidenceMap({
+      verifiedFields: b.verifiedFields ?? [],
+      inferredFields: b.inferredFields ?? [],
+      allFields,
+    });
+    const completeness = dossierCompleteness(b.dossier);
+    return { ...exportDossierWithConfidence({ dossier: b.dossier, confidence }), _completeness: completeness };
+  });
+
+  // Onda 26 (T04) — canais supervisionados (dry-run real, sem envio).
+  app.post("/api/channels/approvals", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { channel?: string; recipient?: string; preview?: string; subject?: string; templateKey?: string; templateVersion?: number; claimKeys?: string[] };
+    if (!b.channel || !b.recipient || !b.preview || !b.templateKey || typeof b.templateVersion !== "number" || !Array.isArray(b.claimKeys)) {
+      return reply.code(400).send({ error: "channel, recipient, preview, templateKey, templateVersion e claimKeys são obrigatórios" });
+    }
+    if (!["email", "whatsapp"].includes(b.channel)) return reply.code(400).send({ error: "channel deve ser email|whatsapp" });
+    const a = await channels.requestApproval({
+      workspaceId: wsId, channel: b.channel as "email" | "whatsapp", recipient: b.recipient, preview: b.preview,
+      ...(b.subject ? { subject: b.subject } : {}), templateKey: b.templateKey, templateVersion: b.templateVersion,
+      claimKeys: b.claimKeys, requestedBy: actor.id,
+    });
+    return reply.code(201).send(a);
+  });
+
+  app.post("/api/channels/approvals/:id/decide", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const id = (req.params as { id: string }).id;
+    const b = (req.body ?? {}) as { decision?: string; reason?: string };
+    if (b.decision !== "approved" && b.decision !== "rejected") return reply.code(400).send({ error: "decision deve ser approved|rejected" });
+    try {
+      return await channels.decideApproval({ workspaceId: wsId, approvalId: id, decision: b.decision, decidedBy: actor.id, ...(b.reason ? { reason: b.reason } : {}) });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post("/api/channels/email/dry-run", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { approvalId?: string; from?: string; to?: string; subject?: string; textBody?: string };
+    if (!b.approvalId || !b.from || !b.to || !b.subject || !b.textBody) return reply.code(400).send({ error: "approvalId, from, to, subject e textBody são obrigatórios" });
+    return channels.emailDryRun({ workspaceId: wsId, approvalId: b.approvalId, from: b.from, to: b.to, subject: b.subject, textBody: b.textBody, requestedBy: actor.id });
+  });
+
+  app.post("/api/channels/whatsapp/dry-run", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { approvalId?: string; to?: string; templateName?: string; parameters?: Record<string, string> };
+    if (!b.approvalId || !b.to || !b.templateName || typeof b.parameters !== "object" || b.parameters === null) {
+      return reply.code(400).send({ error: "approvalId, to, templateName e parameters são obrigatórios" });
+    }
+    return channels.whatsappDryRun({ workspaceId: wsId, approvalId: b.approvalId, to: b.to, templateName: b.templateName, parameters: b.parameters });
+  });
+
+  app.get("/api/channels/dry-runs", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    return { dryRuns: await channels.listDryRuns(wsId) };
+  });
+
+  app.post("/api/channels/suppressions", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const b = (req.body ?? {}) as { recipient?: string };
+    if (!b.recipient) return reply.code(400).send({ error: "recipient é obrigatório" });
+    await channels.addGlobalSuppression(b.recipient);
+    return { suppressed: b.recipient.toLowerCase() };
+  });
+
+  // Onda 27 parcial (T06) — observabilidade: dashboard + alertas + workers.
+  // ABS06-T02 — contagens REAIS por fila dedicada (antes: `import` carregava
+  // as contagens de todos os jobs e `ia`/`outreach` eram zeros fixos).
+  app.get("/api/ops/dashboard", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const byQueue = ctx.queue?.countsByQueue ? await ctx.queue.countsByQueue().catch(() => null) : null;
+    const counts = ctx.queue && !byQueue ? await ctx.queue.counts().catch(() => null) : null;
+    const dayStart = new Date();
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const snapshots: QueueSnapshot[] = (["import", "ia", "outreach"] as const).map((q) => ({
+      queue: q,
+      waiting: byQueue?.[q]?.main.waiting ?? (q === "import" ? (counts?.main.waiting ?? 0) : 0),
+      active: byQueue?.[q]?.main.active ?? (q === "import" ? (counts?.main.active ?? 0) : 0),
+      failed: byQueue?.[q]?.main.failed ?? (q === "import" ? (counts?.main.failed ?? 0) : 0),
+      oldestWaitingAgeMs: null,
+      oldestActiveAgeMs: null,
+    }));
+    return buildOpsDashboard({ snapshots, metrics: opsMetrics, dayStartIso: dayStart.toISOString() });
+  });
+
+  app.get("/api/ops/alerts", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const q = req.query as { budgetUsageRatio?: string; dailyBudgetUnits?: string };
+    const ratio = q.budgetUsageRatio !== undefined ? Number(q.budgetUsageRatio) : null;
+    const budget = q.dailyBudgetUnits !== undefined ? Number(q.dailyBudgetUnits) : null;
+    const errorRates: Record<string, { errorRate: number | null; total: number }> = {};
+    for (const [provider, stats] of Object.entries(opsMetrics.errorRateByProvider())) {
+      errorRates[provider] = { errorRate: stats.errorRate, total: stats.total };
+    }
+    return {
+      alerts: evaluateAlerts({
+        budgetUsageRatio: Number.isFinite(ratio) ? ratio : null,
+        dailyBudgetUnits: Number.isFinite(budget) ? budget : null,
+        providerErrorRates: errorRates,
+        snapshots: (["import", "ia", "outreach"] as const).map((queue) => ({ queue, waiting: 0, active: 0, failed: 0, oldestWaitingAgeMs: null, oldestActiveAgeMs: null })),
+      }),
+      generatedAt: new Date().toISOString(),
+    };
+  });
+
+  app.get("/api/ops/workers", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    const config = resolveWorkerPoolConfig(process.env as Record<string, string | undefined>);
+    return { config, errors: validateWorkerPoolConfig(config), queueConfigured: Boolean(ctx.queue) };
+  });
+
+  // ABS05-T05 — política e backend do rate limiting centralizado.
+  app.get("/api/ops/rate-limit", async (req, reply) => {
+    const actor = await requireAuth(req, reply);
+    if (!actor) return;
+    return {
+      backend: centralLimiter.backendName,
+      lastBackendError: centralLimiter.lastError,
+      policies: CENTRAL_RATE_LIMIT_POLICIES,
+    };
+  });
 
   return app;
 }

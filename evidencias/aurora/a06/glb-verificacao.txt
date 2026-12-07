@@ -1,0 +1,7 @@
+beacon | meshes:28 nodes:36 clips:OK 6/6 | cores catalogo baked: #FBBF24:OK #FF2D9B:OK #00D4FF:OK
+meridian | meshes:32 nodes:41 clips:OK 6/6 | cores catalogo baked: #34D399:OK #8B7DFF:OK #00D4FF:OK
+relay | meshes:29 nodes:37 clips:OK 6/6 | cores catalogo baked: #2DD4BF:OK #00D4FF:OK #FFC107:OK
+scout | meshes:28 nodes:36 clips:OK 6/6 | cores catalogo baked: #4ADE80:OK #00D4FF:OK #FFC107:OK
+pledge | meshes:29 nodes:37 clips:OK 6/6 | cores catalogo baked: #F9A8D4:OK #8B7DFF:OK #FFC107:OK
+aegis | meshes:31 nodes:39 clips:OK 6/6 | cores catalogo baked: #8B7DFF:OK #FFC107:OK #00D4FF:OK
+TODOS OS GLB OK — clips 6/6 e cores do catalogo presentes

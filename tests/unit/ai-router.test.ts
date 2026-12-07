@@ -5,7 +5,6 @@ import {
   OllamaProvider,
   OpenRouterProvider,
   XaiProvider,
-  HOST_HARDWARE_INFO,
 } from "@bgo/ai";
 
 describe("AiRouter & Multi-Provider Architecture (Onda 14 — G190..G201)", () => {

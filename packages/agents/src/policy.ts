@@ -138,3 +138,37 @@ function levelRank(l: AutonomyLevel): number {
 
 /** Versão da política para auditoria. */
 export const POLICY_VERSION = "policy-v1";
+
+/**
+ * NEXUS N09/O-02 — identifica um motivo de falha de run como negação de
+ * política (guarda esperada), não erro do agente. Usado por /api/agents
+ * para não exibir "erro" no dashboard quando o Beacon, por exemplo, tem o
+ * `channel.send` negado pelo policy engine no fluxo demo — a negação É o
+ * comportamento correto e continua registrada como run failed + audit denied.
+ * A lista é derivada dos motivos de negação de evaluatePolicy (regras
+ * alwaysBlocked + ramo de canal externo + erros de contexto), nunca de
+ * substring genérica como "bloqueado".
+ */
+const POLICY_DENIAL_REASONS = new Set<string>([
+  ...POLICY_MATRIX.filter((r) => r.alwaysBlocked).map((r) => r.reason),
+  "acesso inter-tenant proibido",
+  "auto-aprovação proibida",
+  "canal externo não autorizado (ChannelPermission.allowed=false na W00)",
+  "opt-in não verificado",
+  "claim comercial não aprovado",
+  "aprovação humana explícita obrigatória (L3)",
+  "envio externo indisponível na Onda 00 (modo simulação)",
+]);
+
+const POLICY_DENIAL_PREFIXES = [
+  "agente desconhecido: ",
+  "sem regra para ",
+  "ação excede teto de autonomia ",
+];
+
+export function isPolicyDenialReason(reason: string | undefined): boolean {
+  if (!reason) return false;
+  if (POLICY_DENIAL_REASONS.has(reason)) return true;
+  if (reason.startsWith("agente ") && reason.endsWith(" não está ativo na Onda 00")) return true;
+  return POLICY_DENIAL_PREFIXES.some((p) => reason.startsWith(p));
+}

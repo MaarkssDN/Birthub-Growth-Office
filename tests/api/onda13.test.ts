@@ -75,7 +75,7 @@ describe("Onda 13 — Primeiro Piloto Comercial Supervisionado (G170-G183)", () 
 
     // G175: Os 6 agentes participaram e geraram runs
     expect(onboard.missionResult.runs.length).toBe(6);
-    const agentIds = onboard.missionResult.runs.map((r: any) => r.agentId);
+    const agentIds = onboard.missionResult.runs.map((r: { agentId: string }) => r.agentId);
     expect(agentIds).toEqual(["aegis", "relay", "scout", "meridian", "beacon", "pledge"]);
 
     // 3. G176: Obtém a Ficha Consolidada / Dossiê Comercial Integrado

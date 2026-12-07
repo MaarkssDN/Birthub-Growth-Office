@@ -1,0 +1,72 @@
+{
+  "canvas": {
+    "width": 964,
+    "height": 480
+  },
+  "tempoAteCanvasMs": 9993,
+  "tempoAte6GlbMs": 9993,
+  "glbResponses": [
+    {
+      "url": "aegis.glb",
+      "status": 200
+    },
+    {
+      "url": "relay.glb",
+      "status": 200
+    },
+    {
+      "url": "scout.glb",
+      "status": 200
+    },
+    {
+      "url": "meridian.glb",
+      "status": 200
+    },
+    {
+      "url": "beacon.glb",
+      "status": 200
+    },
+    {
+      "url": "pledge.glb",
+      "status": 200
+    }
+  ],
+  "glbResourceTiming": [
+    {
+      "file": "aegis.glb",
+      "durationMs": 27,
+      "transferSize": 184208
+    },
+    {
+      "file": "relay.glb",
+      "durationMs": 90,
+      "transferSize": 190524
+    },
+    {
+      "file": "scout.glb",
+      "durationMs": 92,
+      "transferSize": 195060
+    },
+    {
+      "file": "meridian.glb",
+      "durationMs": 92,
+      "transferSize": 191500
+    },
+    {
+      "file": "beacon.glb",
+      "durationMs": 92,
+      "transferSize": 186432
+    },
+    {
+      "file": "pledge.glb",
+      "durationMs": 88,
+      "transferSize": 186420
+    }
+  ],
+  "fpsAmostra5s": {
+    "frames": 6,
+    "segundos": 5.29,
+    "fps": 1.1
+  },
+  "totalMs": 21193
+}

@@ -18,6 +18,11 @@ import { GeminiProvider } from "./providers/gemini";
 import { OpenRouterProvider } from "./providers/openrouter";
 import { CloudflareProvider } from "./providers/cloudflare";
 import { XaiProvider } from "./providers/xai";
+import { compositeScore } from "./benchmark";
+
+function compositeScoreOf(r: import("./benchmark").BenchmarkResult, maxLatencyMs: number): number {
+  return compositeScore(r, maxLatencyMs);
+}
 
 export const HOST_HARDWARE_INFO: AiHardwareInfo = {
   cpu: "AMD Ryzen 5 5625U with Radeon Graphics",
@@ -43,6 +48,16 @@ export class AiRouter {
   private limits: AiLimits;
   private callsThisRun = 0;
   private costUnitsThisRun = 0;
+  /** NEXUS N11: contador por agente com janela de 1h (rate-limit por agente). */
+  private agentCalls = new Map<string, { count: number; resetAt: number }>();
+  /**
+   * Onda 17 (ABS02): scores do último benchmark aplicado. A prioridade
+   * MANUAL (setPriority) continua acima: enquanto houver override manual,
+   * o benchmark não reordena nada.
+   */
+  private benchmarkScores = new Map<string, number>();
+  private benchmarkOrder: string[] | null = null;
+  private manualPriority: string[] | null = null;
   usageSink?: (rec: AiUsageSinkRecord) => void;
 
   constructor(limits: Partial<AiLimits> = {}) {
@@ -67,7 +82,14 @@ export class AiRouter {
   }
 
   getPriorityList(): string[] {
-    return [...this.priorityList];
+    return [...this.getEffectivePriority()];
+  }
+
+  /** Ordem efetiva: manual > benchmark > padrão. O mock é sempre o último (rede de segurança). */
+  getEffectivePriority(): string[] {
+    const base = this.manualPriority ?? this.benchmarkOrder ?? this.priorityList;
+    const withoutMock = base.filter((id) => id !== "mock" && this.providers.has(id));
+    return [...withoutMock, "mock"];
   }
 
   setPriority(newPriority: string[]): void {
@@ -75,12 +97,33 @@ export class AiRouter {
     const valid = newPriority.filter((id) => this.providers.has(id));
     if (!valid.includes("mock")) valid.push("mock");
     this.priorityList = valid;
+    this.manualPriority = valid;
+  }
+
+  /** Remove o override manual; o router volta a usar benchmark (se houver) ou padrão. */
+  clearManualPriority(): void {
+    this.manualPriority = null;
+  }
+
+  /** Onda 17: aplica os scores do benchmark ao roteamento (sem override manual). */
+  applyBenchmark(report: import("./benchmark").BenchmarkReport): void {
+    const maxLatency = Math.max(1, ...report.results.map((r) => r.latencyMs));
+    this.benchmarkScores = new Map(
+      report.results.map((r) => [r.providerId, compositeScoreOf(r, maxLatency)]),
+    );
+    const ranked = report.ranking.filter((id) => this.providers.has(id));
+    const rest = this.priorityList.filter((id) => !ranked.includes(id));
+    this.benchmarkOrder = [...ranked, ...rest];
+  }
+
+  getBenchmarkScores(): Record<string, number> {
+    return Object.fromEntries(this.benchmarkScores);
   }
 
   async getRegistry(): Promise<AiProviderRegistry> {
     const providerInfos: AiProviderInfo[] = [];
 
-    for (const [idx, id] of this.priorityList.entries()) {
+    for (const [idx, id] of this.getEffectivePriority().entries()) {
       const adapter = this.providers.get(id);
       if (!adapter) continue;
       const status = await adapter.getStatus();
@@ -183,10 +226,81 @@ export class AiRouter {
   }
 
   /**
+   * NEXUS N11 — estado do rate-limit por agente (para /api/ops/health e testes).
+   * Sem chamadas registradas o agente aparece com used=0.
+   */
+  agentRateLimitStatus(agentId?: string): Record<string, { used: number; limit: number; resetAt: string }> {
+    const limit = this.limits.maxCallsPerAgentPerHour ?? 60;
+    const now = Date.now();
+    const out: Record<string, { used: number; limit: number; resetAt: string }> = {};
+    const ids = agentId ? [agentId] : [...this.agentCalls.keys()];
+    for (const id of ids) {
+      const bucket = this.agentCalls.get(id);
+      const used = bucket && bucket.resetAt > now ? bucket.count : 0;
+      out[id] = {
+        used,
+        limit,
+        resetAt: new Date(bucket && bucket.resetAt > now ? bucket.resetAt : now + 3_600_000).toISOString(),
+      };
+    }
+    return out;
+  }
+
+  /** NEXUS N11 — consome 1 chamada do bucket do agente; false = teto atingido. */
+  private hitAgentLimit(agentId: string): boolean {
+    const limit = this.limits.maxCallsPerAgentPerHour ?? 60;
+    const now = Date.now();
+    const bucket = this.agentCalls.get(agentId);
+    if (!bucket || bucket.resetAt <= now) {
+      this.agentCalls.set(agentId, { count: 1, resetAt: now + 3_600_000 });
+      return true;
+    }
+    if (bucket.count >= limit) return false;
+    bucket.count += 1;
+    return true;
+  }
+
+  /**
    * Executa a inferência com roteamento inteligente, proteção de privacidade e fallback resiliente.
    */
   async complete(req: CompletionRequest): Promise<CompletionResult> {
     const promptVersion = req.promptVersion ?? "v1";
+
+    // NEXUS N11: rate-limit por agente (antes do limite global por execução).
+    if (!this.hitAgentLimit(req.agentId)) {
+      const limit = this.limits.maxCallsPerAgentPerHour ?? 60;
+      const err = `rate limit por agente atingido: ${req.agentId} (${limit}/hora)`;
+      this.logInference({
+        id: randomUUID(),
+        timestamp: new Date().toISOString(),
+        agentId: req.agentId,
+        promptKey: req.promptKey,
+        promptVersion,
+        provider: "router",
+        providerType: "mock",
+        model: "none",
+        simulated: true,
+        isLocal: true,
+        status: "blocked",
+        latencyMs: 0,
+        tokensIn: 0,
+        tokensOut: 0,
+        costUnits: 0,
+        costBrl: 0,
+        error: err,
+        missionId: req.missionId,
+        correlationId: req.correlationId,
+      });
+      return {
+        ok: false,
+        simulated: true,
+        provider: "router",
+        model: "none",
+        promptKey: req.promptKey,
+        promptVersion,
+        error: err,
+      };
+    }
 
     // Salvaguarda de limite de chamadas
     if (this.callsThisRun >= this.limits.maxCallsPerRun) {
@@ -203,16 +317,16 @@ export class AiRouter {
 
     this.callsThisRun += 1;
 
-    // Constrói lista de candidatos a tentar
+    // Constrói lista de candidatos a tentar (ordem efetiva: manual > benchmark > padrão)
     let candidateIds: string[] = [];
     if (req.preferredProvider && this.providers.has(req.preferredProvider)) {
       candidateIds.push(req.preferredProvider);
       // adiciona os demais como fallback
-      for (const id of this.priorityList) {
+      for (const id of this.getEffectivePriority()) {
         if (id !== req.preferredProvider) candidateIds.push(id);
       }
     } else {
-      candidateIds = [...this.priorityList];
+      candidateIds = [...this.getEffectivePriority()];
     }
 
     let lastError = "Nenhum provedor disponível";

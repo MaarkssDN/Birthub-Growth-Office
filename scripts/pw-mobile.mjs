@@ -5,7 +5,7 @@ const p = await ctx.newPage();
 await p.goto("http://127.0.0.1:4180/", { waitUntil: "domcontentloaded" });
 await p.waitForTimeout(1500);
 await p.locator(".card").last().locator("input[type=email]").fill("owner@bgo.local");
-await p.locator(".card").last().locator("input[type=password]").fill(process.env.BGO_TEST_PASSWORD ?? "bgo-dev-local-2026");
+await p.locator(".card").last().locator("input[type=password]").fill((process.env.BGO_TEST_PASSWORD ?? (() => { throw new Error("BGO_TEST_PASSWORD não definida (GENESIS G02: sem senha padrão)"); })()));
 await p.click("button:has-text('Entrar')");
 await p.waitForSelector("text=Fluxo demonstrativo", { timeout: 8000 });
 await p.screenshot({ path: "docs/onda-01/evidencias/mobile-dashboard.png", fullPage: true });

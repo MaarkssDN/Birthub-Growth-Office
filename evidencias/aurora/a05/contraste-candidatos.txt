@@ -1,0 +1,11 @@
+candidatos --text-dim sobre #08090E e input #0D101A:
+#7C8AA0 5.68 5.42
+#8A9BB5 7.04 6.72
+#94A3B8 7.76 7.40
+#7E8FA8 6.04 5.77
+cta-modal-btn texto escuro sobre gradiente iris:
+#0E0E1A on #8B7DFF: 5.91 on #6366F1: 4.29
+#111827 on #8B7DFF: 5.47 on #6366F1: 3.97
+#1E1B4B on #8B7DFF: 4.93 on #6366F1: 3.58
+btn.danger texto #FF8FA3 sobre card #121623: 8.34 ; #FFA3B5: 9.58
+branco sobre #6366F1: 4.47

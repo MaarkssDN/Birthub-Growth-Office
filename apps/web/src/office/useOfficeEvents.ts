@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type EventItem } from "../api";
 import type { VisualState } from "@bgo/contracts";
+import { eventToVisualState } from "./event-visual";
+
+export { eventToVisualState } from "./event-visual";
 
 /**
  * Estado reativo do escritório: deriva estados visuais SOMENTE de eventos
@@ -17,44 +20,7 @@ export interface AgentVisual {
 
 const IDLE_MS = 7000;
 
-/** Mapeia evento real → estado visual do agente dono do evento. */
-export function eventToVisualState(e: EventItem): { agentId: string; state: VisualState } | null {
-  const agentId = e.agentId;
-  if (!agentId) return null;
-  switch (e.eventType) {
-    case "run.started.v1":
-    case "run.step.completed.v1":
-    case "opportunity.mission_started.v1":
-      return { agentId, state: "processing" };
-    case "mission.assigned.v1":
-    case "opportunity.stage_changed.v1":
-    case "opportunity.priority_changed.v1":
-      return { agentId, state: "listening" };
-    case "draft.created.v1":
-    case "approval.requested.v1":
-      return { agentId, state: "speaking" };
-    case "lead.qualified.v1":
-    case "run.completed.v1":
-    case "approval.decided.v1":
-    case "draft.decided.v1":
-    case "scout.import.completed.v1":
-    case "scout.company.reviewed.v1":
-    case "opportunity.created.v1":
-      return { agentId, state: "success" };
-    case "run.failed.v1":
-    case "audit.denied.v1":
-      return { agentId, state: "error" };
-    case "mission.status_changed.v1": {
-      const to = String(e.payload?.to ?? "");
-      if (to === "awaiting_approval") return { agentId, state: "listening" };
-      if (to === "completed") return { agentId, state: "success" };
-      if (to === "cancelled" || to === "failed") return { agentId, state: "error" };
-      return null;
-    }
-    default:
-      return null;
-  }
-}
+/** Mapeia evento real → estado visual do agente dono do evento (ver event-visual.ts). */
 
 const SIX = ["aegis", "relay", "scout", "meridian", "beacon", "pledge"] as const;
 
@@ -118,6 +84,7 @@ export function useOfficeEvents() {
       "opportunity.stage_changed.v1",
       "opportunity.priority_changed.v1",
       "opportunity.mission_started.v1",
+      "mission.agent_task_completed.v1",
     ];
     const es = new EventSource("/api/events/stream");
     const onAny = (ev: MessageEvent) => {

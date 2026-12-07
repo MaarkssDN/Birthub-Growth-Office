@@ -1,12 +1,28 @@
 import React, { useState, useEffect } from "react";
 import { api } from "./api";
+import type {
+  CommercialReadinessCategoryStatus,
+  CommercialReadinessItem,
+  CommercialReadinessReport,
+  ConsolidatedCommercialDossier,
+  PilotMetricsReport,
+} from "@bgo/contracts";
+import type { OpportunityRecord } from "./api";
+
+// ASCENSION S13 (O-N12-03): o badge de aprovação exibia o valor bruto da
+// API em inglês ("pending"). Valores possíveis: pending/approved/rejected.
+export const APPROVAL_STATUS_LABELS: Record<string, string> = {
+  pending: "Pendente",
+  approved: "Aprovado",
+  rejected: "Rejeitado",
+};
 
 // =========================================================================
 // 1. PRONTIDÃO COMERCIAL (Onda 13 / Fase 02 / G171)
 // =========================================================================
 
 export function ReadinessView() {
-  const [report, setReport] = useState<any>(null);
+  const [report, setReport] = useState<CommercialReadinessReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,7 +109,7 @@ export function ReadinessView() {
 
       {/* Grid de Categorias */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {report.categories?.map((cat: any) => (
+        {report.categories?.map((cat: CommercialReadinessCategoryStatus) => (
           <div
             key={cat.category}
             className={`bg-slate-900 border rounded-lg p-5 flex flex-col justify-between ${
@@ -118,7 +134,7 @@ export function ReadinessView() {
               <h3 className="font-semibold text-slate-100 text-sm">{cat.label}</h3>
 
               <div className="mt-3 space-y-2">
-                {cat.items?.map((item: any) => (
+                {cat.items?.map((item: CommercialReadinessItem) => (
                   <div key={item.id} className="text-xs p-2 rounded bg-slate-800/60 border border-slate-700/50">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-slate-200 font-medium">{item.title}</span>
@@ -165,9 +181,9 @@ export function ReadinessView() {
 // =========================================================================
 
 export function ConsolidatedDossierView() {
-  const [opportunities, setOpportunities] = useState<any[]>([]);
+  const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
   const [selectedOppId, setSelectedOppId] = useState<string>("");
-  const [dossier, setDossier] = useState<any>(null);
+  const [dossier, setDossier] = useState<ConsolidatedCommercialDossier | null>(null);
   const [loading, setLoading] = useState(true);
   const [decisionNotice, setDecisionNotice] = useState<string | null>(null);
   const [decisionLoading, setDecisionLoading] = useState(false);
@@ -216,7 +232,7 @@ export function ConsolidatedDossierView() {
     if (!selectedOppId) return;
     setDecisionLoading(true);
     try {
-      const res = await api.reviewConsolidatedDossier(
+      await api.reviewConsolidatedDossier(
         selectedOppId,
         decision,
         decision === "rejected" ? rejectReason : undefined,
@@ -253,15 +269,16 @@ export function ConsolidatedDossierView() {
           </div>
 
           <div className="flex items-center gap-3">
-            <label className="text-xs text-slate-400">Oportunidade Alvo:</label>
+            <label htmlFor="review-target-opp" className="text-xs text-slate-400">Oportunidade Alvo:</label>
             <select
+              id="review-target-opp"
               value={selectedOppId}
               onChange={(e) => setSelectedOppId(e.target.value)}
               className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-3 py-1.5 focus:outline-none focus:border-indigo-500"
             >
               {opportunities.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.company?.razaoSocial ?? o.title ?? o.id} [{o.stage}]
+                  {o.company?.razaoSocial ?? o.id} [{o.stage}]
                 </option>
               ))}
             </select>
@@ -470,7 +487,10 @@ export function ConsolidatedDossierView() {
                   </div>
                   <div>
                     <span className="text-slate-500">Status da Aprovação:</span>{" "}
-                    <span className="font-mono text-amber-300 uppercase">{dossier.governance?.approvalStatus}</span>
+                    <span className="font-mono text-amber-300 uppercase">
+                      {APPROVAL_STATUS_LABELS[dossier.governance?.approvalStatus ?? ""] ??
+                        dossier.governance?.approvalStatus}
+                    </span>
                   </div>
                   <div>
                     <span className="text-slate-500">Consumo & Duração:</span>{" "}
@@ -493,6 +513,7 @@ export function ConsolidatedDossierView() {
                 {showRejectBox ? (
                   <div className="space-y-2">
                     <textarea
+                      aria-label="Motivo da rejeição ou orientações de revisão"
                       placeholder="Motivo da rejeição ou orientações de revisão..."
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
@@ -553,7 +574,7 @@ export function ConsolidatedDossierView() {
 // =========================================================================
 
 export function PilotMetricsView() {
-  const [metrics, setMetrics] = useState<any>(null);
+  const [metrics, setMetrics] = useState<PilotMetricsReport | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadData = async () => {
@@ -669,7 +690,7 @@ export function PilotMetricsView() {
         <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3">
           <h3 className="font-semibold text-slate-100 text-sm">📊 Distribuição por Estágio Comercial</h3>
           <div className="space-y-2 text-xs">
-            {Object.entries(metrics.stageConversion || {}).map(([stage, count]: [string, any]) => (
+            {Object.entries(metrics.stageConversion || {}).map(([stage, count]: [string, number]) => (
               <div key={stage} className="flex items-center justify-between p-2 rounded bg-slate-800/60 border border-slate-700/50">
                 <span className="font-mono text-slate-300">{stage}</span>
                 <span className="font-bold text-slate-100">{count}</span>

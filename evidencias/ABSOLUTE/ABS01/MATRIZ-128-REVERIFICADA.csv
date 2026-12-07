@@ -1,0 +1,129 @@
+missao,onda,tarefa,estado,evidencia,observacao
+GENESIS,G01,G01-T01 Validacao do zip de origem e do original,VALIDADA,evidencias/genesis/g01/manifesto-original-sha256.txt; checkpoint-genesis.md,Re-conferido na ABS01-T01: 434/434.
+GENESIS,G01,G01-T02 Catalogo (contagens medidas),VALIDADA,evidencias/genesis/g01/00-manifesto-inventario.md,"434 arquivos, 74 rotas, 29 models, 4 migrations."
+GENESIS,G01,G01-T03 Confronto docs/onda-00 x codigo x testes,VALIDADA,evidencias/genesis/g01/02-confronto-docs-codigo.md,18 divergencias D-G01-01..18 registradas.
+GENESIS,G01,G01-T04 Instalacao deterministica,VALIDADA,evidencias/genesis/g01/00-manifesto-inventario.md,Re-provada na ABS01-T04 (pnpm install exit 0).
+GENESIS,G01,G01-T05 Reproducao da baseline,VALIDADA,evidencias/genesis/g01/00-manifesto-inventario.md §T05; evidencias/ABSOLUTE/ABS07/ABS07-T06/RELATORIO.md; evidencias/ABSOLUTE/ABS07/ABS07-T06/gates-20261206T224100Z.md,"Baseline RE-GERADA na ABS07-T06(a) (gates 20261206T224100Z, OVERALL PASS, 456 testes). Os logs originais seguem perdidos (troca de VM), mas o resultado foi re-provado e a baseline documentada existe."
+GENESIS,G01,"G01-T06 Dados, backups, .env, segredos, PII",VALIDADA,evidencias/genesis/g01/00-manifesto-inventario.md,Varredura feita; valores nunca publicados.
+GENESIS,G01,G01-T07 Isolamento bgo_* e nomes,VALIDADA,evidencias/genesis/g01/00-manifesto-inventario.md,Isolamento mantido nas ondas seguintes.
+GENESIS,G01,"G01-T08 Lock, matriz de pendencias, baseline de restauracao, riscos, handoff",VALIDADA,evidencias/genesis/checkpoint-genesis.md,Checkpoint existe e confere.
+GENESIS,G02,"G02-T01 Auth local, RBAC, policy engine",VALIDADA,evidencias/genesis/g02/relatorio-seguranca.md; testes suite,Re-provado na suite ABS01-T04 (testes de auth passando).
+GENESIS,G02,G02-T02 Prisma Client (causa raiz) - CORRIGIDO,VALIDADA,evidencias/genesis/g02/prisma-generate.log,Generate offline re-executado na ABS01-T04 exit 0.
+GENESIS,G02,"G02-T03 channel.send bloqueado, L4 proibido, auto-aprovacao negada, preflight/fail-closed",VALIDADA,evidencias/genesis/g02/relatorio-seguranca.md,Testes adversariais na suite.
+GENESIS,G02,"G02-T04 Isolamento, loopback, portas",VALIDADA,evidencias/genesis/g02/relatorio-seguranca.md,Binds 127.0.0.1; portas 4180/4181/5437/6387.
+GENESIS,G02,G02-T05 SSE / outbox / audit append-only / redactPII,VALIDADA,evidencias/genesis/g02/relatorio-seguranca.md,Codigo presente; testes passando.
+GENESIS,G02,G02-T06 Modo SIMULACAO honesto,VALIDADA,evidencias/genesis/g02/relatorio-seguranca.md,simulated declarado em health.
+GENESIS,G02,G02-T07 Catalogo 29 e OfferClaim,VALIDADA,evidencias/genesis/g02/relatorio-seguranca.md,29 personas; OfferClaim approved como pre-requisito.
+GENESIS,G02,G02-T08 Testes adversariais e correcoes de seguranca (P0/P1),VALIDADA,evidencias/genesis/g02/test-final.log,P0 senha em claro removida de 9 scripts + 1 doc; rotacao obrigatoria segue pendente (decisao humana).
+GENESIS,G03,G03-T01 Inventario de persistencia,VALIDADA,evidencias/genesis/g03/relatorio-persistencia.md,Inventario feito.
+GENESIS,G03,G03-T02 Backup/restore do estado in-memory,VALIDADA,evidencias/genesis/g03/backup-drill.log,Drill com logs; envelope versionado + SHA.
+GENESIS,G03,G03-T03 Setup nunca sobrescreve dados; backup previo antes de substituicao destrutiva,VALIDADA,evidencias/genesis/g03/relatorio-persistencia.md,Regra implementada e documentada.
+GENESIS,G03,G03-T04 Migrations: prisma migrate deploy BLOQUEADO neste VM (P1001),VALIDADA,evidencias/genesis/g03/migrate-deploy-pglite*.log; evidencias/ABSOLUTE/ABS06/ABS06-T01/RELATORIO.md,"migrate deploy homologado contra Postgres 17.5 real na ABS06-T01 (8/8 migrations); o P1001 era limitacao do PGlite, nao do schema."
+GENESIS,G03,"G03-T05 Atomizacao, lockfiles, concorrencia, stale locks, I/O",VALIDADA,evidencias/genesis/g03/relatorio-persistencia.md,Implementado.
+GENESIS,G03,"G03-T06 Originais preservados, sem .env real no pacote",VALIDADA,evidencias/genesis/g03/relatorio-persistencia.md; ABS01-T01 434/434,Re-conferido na ABS01-T01.
+GENESIS,G03,G03-T07 Recuperacao de crash e volatilidade honesta,VALIDADA,evidencias/genesis/g03/relatorio-persistencia.md,"Volatilidade declarada, nao escondida."
+GENESIS,G03,G03-T08 Runbook de recuperacao e restore drill,VALIDADA,evidencias/genesis/g03/runbook-recuperacao.md; backup-drill.log,Runbook + drill existem.
+GENESIS,G04,G04-T01 Scripts criados (PowerShell + Linux),VALIDADA,evidencias/genesis/g04/relatorio-windows.md; scripts/bgo-*.ps1|sh,Scripts existem e foram revisados na S14.
+GENESIS,G04,G04-T02 Revisao cuidadosa (sem execucao - sem Windows real),PARCIAL,evidencias/genesis/g04/relatorio-windows.md; evidencias/ABSOLUTE/ABS08/ABS08-T01/RELATORIO.md,Revisao por leitura apenas; execucao em Windows real nunca feita. ABS08-T01 re-verificou os .ps1 por leitura (fix do '--' no bgo-start.ps1); execucao segue BLOQUEADA (B-WIN).
+GENESIS,G04,G04-T03 Loopback padrao e recusa de bind externo,VALIDADA,evidencias/genesis/g04/relatorio-windows.md,Verificado em extracao limpa.
+GENESIS,G04,G04-T04 Start de producao usa o build (validado em extracao limpa Linux),VALIDADA,evidencias/genesis/g04/clean-extraction.log,Bundle CJS corrigido; boot provado.
+GENESIS,G04,"G04-T05 Sessao CLI offline, segredos nunca expostos, sem rota publica de login",VALIDADA,evidencias/genesis/g04/relatorio-windows.md,Sem rota publica de login.
+GENESIS,G04,"G04-T06 Health/ready, restart, stop do processo proprio",VALIDADA,evidencias/genesis/g04/relatorio-windows.md,PID correto via taskkill /T / pgrep -P.
+GENESIS,G04,G04-T07 Gates de qualidade em ambiente novo + NAO homologado em Windows,PARCIAL,evidencias/genesis/g04/typecheck-final.log; test-final.log; evidencias/ascension/s14/checklist-windows.md; evidencias/ABSOLUTE/ABS07/ABS07-T07/RELATORIO.md,"Gates Linux verdes (ABS07: 456 testes, 0 falha); homologacao Windows BLOQUEADA (B2/B-WIN)."
+GENESIS,G04,G04-T08 Checkpoint GENESIS,VALIDADA,evidencias/genesis/checkpoint-genesis.md,Checkpoint existe.
+AURORA,A05,A05-T01 Confronto guia artistico x codigo,VALIDADA,evidencias/aurora/a05/relatorio-a05.md,"Paleta, capsula/cabeca/iris/acessorio, key+fill+rim confirmados."
+AURORA,A05,A05-T02 Correcao tokens packages/ui != CSS (12 valores),VALIDADA,evidencias/aurora/a05/relatorio-a05.md; tests/unit/aurora-design-system.test.ts,Teste 6/6 na suite final.
+AURORA,A05,A05-T03 Fonte unica de cor AGENT_COLORS = catalogo,VALIDADA,evidencias/aurora/a05/relatorio-a05.md,4 fontes unificadas.
+AURORA,A05,A05-T04 6 vars CSS usadas sem definicao,VALIDADA,evidencias/aurora/a05/relatorio-a05.md,Vars definidas.
+AURORA,A05,A05-T05 Contraste AA (--text-dim 4.18->7.04:1; cta-modal 3.24->5.70/6.29:1),VALIDADA,evidencias/aurora/a05/relatorio-a05.md; contraste-candidatos.txt,Pares AA corrigidos e medidos.
+AURORA,A05,A05-T06 .btn.danger usado sem existir,VALIDADA,evidencias/aurora/a05/relatorio-a05.md,Classe criada.
+AURORA,A05,A05-T07 Estados honestos (SIMULADO visivel),VALIDADA,evidencias/aurora/a05/relatorio-a05.md,Estados preservados e verificados.
+AURORA,A05,A05-T08 Testes design system,VALIDADA,tests/unit/aurora-design-system.test.ts,6/6 na suite ABS01-T04.
+AURORA,A06,"A06-T01 Inventario GLB (6, glTF 2, 6 clips cada)",BLOQUEADA,evidencias/aurora/a06/relatorio-a06.md; glb-verificacao.txt; evidencias/ABSOLUTE/ABS07/ABS07-T04/RELATORIO.md,ABS07-T04: 0/6 GLBs tem rig esqueletico (0 skins/joints); rig INVIAVEL sem refazer os modelos (re-skinning no Blender). Nao feito; registrado.
+AURORA,A06,A06-T02 Regeneracao dos GLBs (paleta canonica baked),VALIDADA,evidencias/aurora/a06/build-glb.log,6 GLBs regenerados com build-glbs.ts.
+AURORA,A06,A06-T03 Carregamento com fallback procedural + boundary,VALIDADA,evidencias/aurora/a06/relatorio-a06.md,Fallback verificado.
+AURORA,A06,A06-T04 Fallback sem WebGL verificado em navegador,VALIDADA,evidencias/aurora/a08/pw-aurora.log,Cenario sem-WebGL PASS.
+AURORA,A06,"A06-T05 Desempenho chunks three.js (three-core 683,82 kB)",VALIDADA,evidencias/aurora/a06/build-baseline.log,Warning avaliado e mantido com justificativa; lazy-load mitiga.
+AURORA,A06,A06-T06 Correcao canvas 150px - cena invisivel desde Onda 03 (D-A08-01),VALIDADA,evidencias/aurora/a08/pw-aurora.log,.office-canvas-wrap 480/340px; trava de regressao no pw-aurora.mjs.
+AURORA,A06,A06-T07 Cores do catalogo baked nos GLBs,VALIDADA,evidencias/aurora/a06/relatorio-a06.md,Cores conferidas.
+AURORA,A06,A06-T08 useGLTF.preload ausente (P-A06-02),VALIDADA,evidencias/aurora/a06/relatorio-a06.md; evidencias/ABSOLUTE/ABS07/ABS07-T04/RELATORIO.md,useGLTF.preload dos 6 GLBs implementado na ABS07-T04 (+ animacao de entrada 700ms).
+AURORA,A07,A07-T01 Auditoria de acessibilidade (codigo + navegador),VALIDADA,evidencias/aurora/a07/relatorio-a07.md,Auditoria feita.
+AURORA,A07,A07-T02 Skip link + main#main + aria-current na aba ativa,VALIDADA,evidencias/aurora/a07/relatorio-a07.md,Implementado.
+AURORA,A07,A07-T03 aria-label nos 6 controles da Central de Aprovacoes + role=status,VALIDADA,evidencias/aurora/a07/relatorio-a07.md,Implementado.
+AURORA,A07,A07-T04 :focus-visible global + modal com Escape e gestao de foco,VALIDADA,evidencias/aurora/a07/relatorio-a07.md; evidencias/ABSOLUTE/ABS07/ABS07-T02/RELATORIO.md,Trap completo de foco nos 4 modais implementado na ABS07-T02 (5/5 + 9/9 + 1/1 Playwright).
+AURORA,A07,A07-T05 prefers-reduced-motion nos 3 loops useFrame,VALIDADA,evidencias/aurora/a07/relatorio-a07.md,"Holograma, orbe, anel respeitam."
+AURORA,A07,A07-T06 Responsivo 1440/390 sem overflow,VALIDADA,evidencias/aurora/a08/pw-aurora.log,23/23 inclui mobile 390.
+AURORA,A07,A07-T07 Nome acessivel em todos os controles,VALIDADA,evidencias/aurora/a07/controles-sem-nome.txt; evidencias/ABSOLUTE/ABS07/ABS07-T01/RELATORIO.md,49 controles sem nome acessivel -> 0 na ABS07-T01 (scanner + runtime 37/37 PASS).
+AURORA,A07,A07-T08 Menu hamburguer mobile + className input em onda14,VALIDADA,evidencias/aurora/a07/relatorio-a07.md; evidencias/ABSOLUTE/ABS07/ABS07-T03/RELATORIO.md,Menu hamburguer <=768px + classes .input/.input-field/.select-input na ABS07-T03.
+AURORA,A08,"A08-T01 Ambiente Chromium headless (cache local, sem download)",VALIDADA,evidencias/aurora/a08/relatorio-a08.md,Chromium do cache local.
+AURORA,A08,"A08-T02 Script pw-aurora.mjs (portal, modal, login, dashboard, agentes, aprovacoes, escritorio, mobile)",VALIDADA,evidencias/aurora/a08/pw-aurora.mjs,Script existe e foi reutilizado na S15.
+AURORA,A08,A08-T03 Regressao visual 23/23 PASS,VALIDADA,evidencias/aurora/a08/pw-aurora.log,"23/23, 10 screenshots inspecionados."
+AURORA,A08,A08-T04 Testes Vitest novos (aurora-design-system),VALIDADA,tests/unit/aurora-design-system.test.ts,6/6.
+AURORA,A08,A08-T05 Gates finais AURORA (typecheck/lint/test/build),VALIDADA,evidencias/aurora/a08/typecheck-final2.log; lint-final2.log; test-final2.log; build-final.log,Todos exit 0; 181/181.
+AURORA,A08,A08-T06 Favicon 404 corrigido (SVG inline),VALIDADA,evidencias/aurora/a08/relatorio-a08.md,Corrigido.
+AURORA,A08,A08-T07 Infra Redis para testes (REDISMS_SYSTEM_BINARY),VALIDADA,evidencias/aurora/a08/test-infra-retry2.log,9/9 em 33s com binario do sistema; regra documentada e seguida na ABS01-T04.
+AURORA,A08,A08-T08 Colisao A01-A04 x A05-A08 reparada e documentada,VALIDADA,evidencias/aurora/a01/03-colisao-a05-a08.md; a01/test-reparo-tokens.log,Reparo 6/6 PASS; regra 'uma frente por vez' registrada.
+NEXUS,N09,N09-T01 Fontes woff2 ligadas ao CSS,VALIDADA,evidencias/nexus/n09/probe-320-fix.log,document.fonts: Sora/Inter/Plex Mono loaded.
+NEXUS,N09,N09-T02 Hash routing / deep-link,VALIDADA,evidencias/nexus/n09/relatorio-n09.md; apps/web/src/App.tsx,parseHash() implementado.
+NEXUS,N09,N09-T03 Breadcrumbs,VALIDADA,evidencias/nexus/n09/relatorio-n09.md,Componente Breadcrumbs renderizado quando logado.
+NEXUS,N09,N09-T04 Paginas 401/403/404,VALIDADA,evidencias/nexus/n09/relatorio-n09.md; evidencias/nexus/n12/pw-nexus.log,404 verificado no E2E 21/21.
+NEXUS,N09,N09-T05 Overflow 320px (reproduzido e corrigido),VALIDADA,evidencias/nexus/n09/probe-320-plain.log; probe-320-fix.log; *-320.png,Reproduzido scrollWidth 352; corrigido 8 grids; verificado 7/7.
+NEXUS,N09,N09-T06 Persistencia de preferencias (bgo-prefs-v1),PARCIAL,evidencias/nexus/n09/relatorio-n09.md; evidencias/ABSOLUTE/ABS07/ABS07-T07/RELATORIO.md; scripts/aurora-contrast.mjs,Proposta de tema claro com 23/23 pares AA verificada na ABS07-T07; NAO implementada — decisao do Marcelo pendente (P-01).
+NEXUS,N09,N09-T07 Cards de provedores com estados honestos,VALIDADA,evidencias/nexus/n09/relatorio-n09.md,providerVisualStateForStatus; capacidades verificadas/nao verificadas.
+NEXUS,N09,N09-T08 Inventario de modulos (81 rotas),VALIDADA,evidencias/nexus/n09/inventario-modulos.md,Ondas 09-12 + 13-15 + roadmap 16-30 confrontados; D-N09-01..04.
+NEXUS,N10,"N10-T01 queue-port + tipos de missao (demo-flow, opportunity-mission, scout-import, agent-task, noop)",VALIDADA,packages/commercial/src/queue-port.ts; tests/nexus/nexus-n10.test.ts,Validacao 400 antes de enfileirar.
+NEXUS,N10,N10-T02 Handlers reais payload-first (mission-jobs.ts),VALIDADA,apps/worker/src/mission-jobs.ts,Handlers implementados; opportunity-mission com diagnostico SIMULADO visivel.
+NEXUS,N10,N10-T03 persistent-queue stats/heartbeat (TTL 30s),VALIDADA,apps/worker/src/persistent-queue.ts,"processed/failedCount, heartbeat Redis."
+NEXUS,N10,"N10-T04 Worker index reescrito (createWorker, resolveWorkerStores)",VALIDADA,apps/worker/src/index.ts,Reescrito; guarda de entrypoint corrigido depois na N12 (D-N12-01).
+NEXUS,N10,N10-T05 API enqueue (202; 503 honesto sem fila; 400 payload invalido) + queue/status,VALIDADA,apps/api/src/app.ts,Enqueue real via BullMQ.
+NEXUS,N10,N10-T06 Fiacao da fila (BGO_REDIS_URL / BGO_REDIS_EMBEDDED),VALIDADA,apps/api/src/index.ts,Produtor BullMQ; shutdown fecha produtor.
+NEXUS,N10,N10-T07 Testes N10 7/7 (incl. persistencia apos restart e stalled),VALIDADA,tests/nexus/nexus-n10.test.ts; evidencias/nexus/n10/test-nexus-n09-n10-n11.log,7/7; re-provado na ABS01-T04 (retry 7/7 apos flake de timeout na 1a rodada).
+NEXUS,N10,N10-T08 Smoke bundle producao (2/2 jobs),VALIDADA,evidencias/nexus/n12/smoke2-resumo.log,Worker + API; heartbeat estavel.
+NEXUS,N11,N11-T01 Integracao real autorizada (G172),REABERTA,evidencias/nexus/n11/relatorio-n11.md; tests/nexus/nexus-n11.test.ts,Segue BLOQUEADA por credencial (G172): nenhuma chamada real feita; activeProviderId=mock. Depende de credencial free-tier autorizada (decisao do Marcelo).
+NEXUS,N11,N11-T02 Metricas de host GET /api/ops/host (incl. probe Ollama 2s),VALIDADA,evidencias/nexus/n11/relatorio-n11.md,Hardening onda 18 implementado.
+NEXUS,N11,"N11-T03 Rate-limit por agente (60/h, antes do global)",VALIDADA,packages/ai/src/router.ts,Bucket por agente; bloqueio com log blocked.
+NEXUS,N11,N11-T04 Alertas de orcamento proativos GET /api/costs/alerts,VALIDADA,evidencias/nexus/n11/relatorio-n11.md,"warning >=80%, critical >=100%; simulado nunca soma no real."
+NEXUS,N11,"N11-T05 Saude API/worker GET /api/ops/health (heartbeat TTL 30s, alive null sem fila)",VALIDADA,evidencias/nexus/n11/relatorio-n11.md,Nunca 'vivo' por suposicao.
+NEXUS,N11,N11-T06 Testes N11 10/10,VALIDADA,tests/nexus/nexus-n11.test.ts,10/10 na suite.
+NEXUS,N11,N11-T07 Diagnostico SIMULADO no worker (rubrica mock/deterministic-rubric-v1),VALIDADA,evidencias/nexus/n11/relatorio-n11.md,"SIMULADO declarado, nao fingido real."
+NEXUS,N11,N11-T08 Documentacao/topologia Redis e limites,VALIDADA,evidencias/nexus/n11/relatorio-n11.md,Topologia documentada (worker dono do Redis embutido).
+NEXUS,N12,N12-T01 Jornada E2E 21/21 (CSV -> qualificacao -> rascunho -> aprovacao -> fila),VALIDADA,evidencias/nexus/n12/pw-nexus.log,"21/21, duas execucoes."
+NEXUS,N12,N12-T02 Idempotencia (2a execucao: reimportacao 0 persistidas),VALIDADA,evidencias/nexus/n12/pw-nexus.log,Provada na 2a execucao.
+NEXUS,N12,N12-T03 Observacoes O-02/O-03 verificadas no navegador,VALIDADA,evidencias/nexus/n12/pw-nexus.log,Beacon 'bloqueado pela politica'; portal sem alegacoes.
+NEXUS,N12,N12-T04 Correcao D-N12-01 (entrypoint do worker disparando dentro da API),VALIDADA,evidencias/nexus/n12/smoke2-resumo.log,isWorkerEntrypoint(); API com 0 linhas [bgo-worker]; heartbeat estavel.
+NEXUS,N12,N12-T05 Gates finais NEXUS,VALIDADA,evidencias/nexus/n12/typecheck-nexus.log; lint-nexus.log; test-nexus-full.log; build-nexus.log,"209/209, 42 arquivos; lint 0 erros/100 warnings."
+NEXUS,N12,N12-T06 Smoke bundle producao com fila,VALIDADA,evidencias/nexus/n12/smoke2-api.log; smoke2-worker.log,2/2 jobs concluidos.
+NEXUS,N12,N12-T07 Screenshots E2E (8 PNGs),VALIDADA,evidencias/nexus/n12/n12-*.png,8 screenshots presentes.
+NEXUS,N12,N12-T08 Handoff para ASCENSION + original 434/434,VALIDADA,evidencias/nexus/n12/original-434-check.log; evidencias/nexus/checkpoint-nexus.md,Original re-conferido.
+ASCENSION,S13,S13-T01 Varredura de segredos em claro,VALIDADA,evidencias/ascension/s13/varredura-segredos.log,So fixtures sinteticas de teste.
+ASCENSION,S13,S13-T02 Auth: scrypt/RBAC/preHandler/rate-limit/cookies,VALIDADA,evidencias/ascension/s13/relatorio-s13.md,"Verificada, sem achado critico."
+ASCENSION,S13,"S13-T03 Policy engine: L4 alwaysBlocked, channel.send, autoaprovacao",VALIDADA,evidencias/ascension/s13/relatorio-s13.md,Verificada (testes + re-leitura).
+ASCENSION,S13,"S13-T04 Isolamento/loopback: binds, proxy Vite, hosts, portas",VALIDADA,evidencias/ascension/s13/relatorio-s13.md,Sem achado.
+ASCENSION,S13,S13-T05 Dependencias (pnpm audit),VALIDADA,evidencias/ascension/s13/relatorio-s13.md (S13-P01); evidencias/ABSOLUTE/ABS01/ABS01-T05/RELATORIO-VULNERABILIDADES-BASELINE.md; evidencias/ABSOLUTE/ABS06/ABS06-T06/RELATORIO.md,Retomada na ABS01-T05 (baseline) e remediada na ABS06-T06 (36 vulnerabilidades -> 0); audit 0 vulnerabilidades na ABS07.
+ASCENSION,S13,"S13-T06 Dados sinteticos, OfferClaim, eventos/auditoria append-only",VALIDADA,evidencias/ascension/s13/relatorio-s13.md,Sem achado.
+ASCENSION,S13,S13-T07 Correcao dos achados criticos (A-S13-01/02/03),VALIDADA,apps/api/src/index.ts; apps/web/src/onda13-views.tsx; .env.example,"SIGTERM, badge pending, BGO_SESSION_SECRET documentada."
+ASCENSION,S13,S13-T08 Testes de regressao S13 (6/6),VALIDADA,tests/ascension/ascension-s13.test.ts,6/6 na suite.
+ASCENSION,S14,S14-T01 Revisao dos scripts bgo-*.ps1 / bgo-*.sh (leitura integral),VALIDADA,evidencias/ascension/s14/relatorio-s14.md,Achados A-S14-01/02 corrigidos.
+ASCENSION,S14,S14-T02 Homologacao Windows,REABERTA,evidencias/ascension/s14/checklist-windows.md; 00-windows-bloqueado.log; evidencias/ABSOLUTE/ABS08/ABS08-T01/RELATORIO.md,Segue BLOQUEADA (B2/B-WIN) — sem Windows real; checklist escrita; .ps1 corrigido por leitura na ABS08-T01; execucao depende do Windows do Marcelo.
+ASCENSION,S14,"S14-T03 Extracao limpa Linux (copia descartavel, 0 artefatos proibidos)",VALIDADA,evidencias/ascension/s14/clean-extract-master.log,"543 arquivos, 34M, 0 proibidos."
+ASCENSION,S14,S14-T04 install -> generate offline -> build -> migrate PGlite,VALIDADA,evidencias/ascension/s14/02-install.log; 03-generate.log; 04-build.log; 05-migrate.log,Re-provado na ABS01-T04.
+ASCENSION,S14,S14-T05 Prova SIGTERM no bundle da API (A-S13-01),VALIDADA,evidencias/ascension/s14/06-sigterm.log,PASS exit 0 em 171 ms.
+ASCENSION,S14,"S14-T06 Stack producao: API + Web + Worker, health, login owner, /me",VALIDADA,evidencias/ascension/s14/07-probes.log; 07-start.log,Todos PASS.
+ASCENSION,S14,S14-T07 Worker vivo: enqueue noop + demo-flow concluidos,VALIDADA,evidencias/ascension/s14/clean-extract-master.log,PASS 2/2.
+ASCENSION,S14,S14-T08 Stop + portas livres + remocao da copia descartavel,VALIDADA,evidencias/ascension/s14/08-stop.log,4180/4181/6387 livres.
+ASCENSION,S15,"S15-T01 Gates completos (typecheck, lint, test, build)",VALIDADA,evidencias/ascension/s15/typecheck.log; lint.log; test.log; build.log,Todos exit 0; 215/215.
+ASCENSION,S15,S15-T02 Regressao visual pw-aurora.mjs 23/23,VALIDADA,evidencias/ascension/s15/pw-aurora.log,23/23 PASS.
+ASCENSION,S15,S15-T03 E2E pw-nexus.mjs 21/21,VALIDADA,evidencias/ascension/s15/pw-nexus.log,21/21 PASS.
+ASCENSION,S15,"S15-T04 Comparacao com baselines (209/209, 23/23, 21/21)",VALIDADA,evidencias/ascension/s15/relatorio-s15.md,Sem regressao.
+ASCENSION,S15,S15-T05 Correcao da regressao de lint da S13 (D-S15-01),VALIDADA,evidencias/ascension/s15/relatorio-s15.md,prefer-const em apiApp corrigido.
+ASCENSION,S15,S15-T06 Estado limpo entre as duas rodadas de navegador (O-N12-02),VALIDADA,evidencias/ascension/s15/relatorio-s15.md,API reiniciada.
+ASCENSION,S15,S15-T07 Screenshots da rodada final (12 PNGs),VALIDADA,evidencias/ascension/s15/*.png,12 PNGs presentes.
+ASCENSION,S15,S15-T08 Parada limpa dos servidores dev + portas livres,VALIDADA,evidencias/ascension/s15/relatorio-s15.md,Servidores parados.
+ASCENSION,S16,"S16-T01 README atualizado (estado final, Linux+Windows, Prisma no Windows)",VALIDADA,README.md,Reescrito.
+ASCENSION,S16,S16-T02 Relatorio tecnico final na raiz,VALIDADA,RELATORIO-TECNICO-FINAL.md,Presente; lido na ABS01.
+ASCENSION,S16,S16-T03 Manifesto SHA-256 da arvore final,VALIDADA,evidencias/ascension/s16/manifesto-final-sha256.txt,652 entradas; re-conferido 652/652 na ABS01-T01.
+ASCENSION,S16,S16-T04 Pacote final BIRTHUB-GROWTH-OFFICE-FINAL.zip,VALIDADA,~/workspace/BIRTHUB-GROWTH-OFFICE-FINAL.zip (+ .sha256),SHA re-conferido na ABS01-T01.
+ASCENSION,S16,S16-T05 Validacao do ZIP a partir de extracao limpa,VALIDADA,evidencias/ascension/s16/validate-zip.sh,Manifesto + typecheck + build + testes.
+ASCENSION,S16,S16-T06 Verificacao do original 434/434,VALIDADA,evidencias/ascension/s16/original-434-check.log,Re-conferido 434/434 na ABS01-T01.
+ASCENSION,S16,S16-T07 Checkpoint ASCENSION,VALIDADA,evidencias/ascension/checkpoint-ascension.md,Presente.
+ASCENSION,S16,S16-T08 Relatorio de entrega ao Orquestrador Humano (G7),VALIDADA,evidencias/ascension/s16/relatorio-s16.md,Entregue; G7 segue pendente do Marcelo.

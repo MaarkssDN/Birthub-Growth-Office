@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { StorePort, UserAccount } from "./store-port";
 
@@ -11,6 +11,14 @@ export const KEY_LEN = 64;
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
   const key = (await scryptAsync(password, salt, KEY_LEN)) as Buffer;
+  return `scrypt$16384$${salt}$${key.toString("hex")}`;
+}
+
+/** Variante síncrona (mesmo formato) — só para o seed do Store in-memory,
+ * cujo construtor é síncrono (GENESIS G02). Prefira hashPassword fora daí. */
+export function hashPasswordSync(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const key = scryptSync(password, salt, KEY_LEN);
   return `scrypt$16384$${salt}$${key.toString("hex")}`;
 }
 
@@ -73,13 +81,18 @@ export async function logout(store: StorePort, tokenHash: string): Promise<void>
   await store.revokeSession(tokenHash);
 }
 
-/** Resolve sessão → usuário. Retorna null se inválida/expirada/revogada. */
+/** Resolve sessão → usuário. Retorna null se inválida/expirada/revogada.
+ * ABS04 (Onda 22): a sessão só vale no workspace que a emitiu — uma sessão
+ * do workspace A apresentada ao app do workspace B é recusada (antes, o
+ * token global resolvia em qualquer instância Prisma que compartilhasse o
+ * banco). */
 export async function resolveSession(
   store: StorePort,
   tokenHash: string,
 ): Promise<{ user: UserAccount; session: { role: UserAccount["role"]; expiresAt: string } } | null> {
   const session = await store.getSessionByTokenHash(tokenHash);
   if (!session) return null;
+  if (session.workspaceId !== store.workspace.id) return null;
   const user = await store.getUser(session.userId);
   if (!user) return null;
   await store.touchSession(tokenHash);

@@ -1,0 +1,28 @@
+# RELATORIO EXECUTIVO — Birthub Growth Office (workspace ws_birthub_growth)
+# gerado_em;2026-12-06T19:01:54.347Z
+# ATENCAO: valores com simulado=sim sao SIMULADOS e nunca somam com reais (Onda 21).
+# Custo estimado so existe com tarifa ativa e nunca e valor faturado.
+
+secao;estagio;quantidade;conversao
+funil;importadas;2;
+funil;revisadas;1;0.5
+funil;aprovadas;1;1
+funil;promovidas;1;1
+funil;contatadas;0;0
+funil;respondidas;0;
+
+secao;origem;importadas;revisadas;aprovadas;promovidas;contatadas;respondidas
+origem;csv;2;1;1;1;0;0
+origem;portal;0;0;0;0;0;0
+origem;manual;0;0;0;0;0;0
+origem;outra;0;0;0;0;0;0
+
+secao;agente;chamadas;chamadas_simuladas;chamadas_reais;tokens_in_reais;tokens_out_reais;custo_units_reais;custo_units_simulados;duracao_media_ms;sucesso;falha;bloqueado;simulado
+
+secao;provider;chamadas;chamadas_simuladas;chamadas_reais;tokens_in_reais;tokens_out_reais;custo_units_reais;custo_units_simulados;duracao_media_ms;sucesso;falha;bloqueado;simulado
+
+secao;semana;promovidas;contatadas;respondidas;conversao_contato;conversao_resposta
+cohort;2026-11-30;1;0;0;0;0
+
+secao;estagio;intervalos_completos;media_ms;mediana_ms;min_ms;max_ms;intervalos_abertos
+tempo_estagio;approved_target;0;;;;;1

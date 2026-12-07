@@ -1,0 +1,1 @@
+DIVERGENTE: evidencias/ABSOLUTE/ABS08/manifesto-absolute-sha256.txt

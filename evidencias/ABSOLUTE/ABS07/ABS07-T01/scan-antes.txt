@@ -1,0 +1,60 @@
+ABS07-T01 — controles sem nome acessível (método A07)
+  apps/web/src/scout.tsx | total: 27 | sem nome: 25 | excluído por desenho: 0
+  apps/web/src/onda12-views.tsx | total: 16 | sem nome: 16 | excluído por desenho: 0
+  apps/web/src/onda13-views.tsx | total: 2 | sem nome: 2 | excluído por desenho: 0
+  apps/web/src/onda14-views.tsx | total: 6 | sem nome: 6 | excluído por desenho: 0
+  apps/web/src/views.tsx | total: 10 | sem nome: 0 | excluído por desenho: 1
+  apps/web/src/App.tsx | total: 6 | sem nome: 0 | excluído por desenho: 0
+TOTAL sem nome: 49 (de 67 controles)
+Excluídos por desenho (honeypot tabIndex=-1, fora da tela):
+  apps/web/src/views.tsx:417 <input>
+Sem nome:
+  apps/web/src/scout.tsx:168 <input>
+  apps/web/src/scout.tsx:189 <input>
+  apps/web/src/scout.tsx:368 <input>
+  apps/web/src/scout.tsx:383 <textarea>
+  apps/web/src/scout.tsx:438 <input>
+  apps/web/src/scout.tsx:445 <select>
+  apps/web/src/scout.tsx:456 <input>
+  apps/web/src/scout.tsx:463 <input>
+  apps/web/src/scout.tsx:806 <select>
+  apps/web/src/scout.tsx:817 <input>
+  apps/web/src/scout.tsx:848 <select>
+  apps/web/src/scout.tsx:858 <input>
+  apps/web/src/scout.tsx:1191 <input>
+  apps/web/src/scout.tsx:1198 <select>
+  apps/web/src/scout.tsx:1210 <select>
+  apps/web/src/scout.tsx:1222 <select>
+  apps/web/src/scout.tsx:1233 <input>
+  apps/web/src/scout.tsx:1431 <input>
+  apps/web/src/scout.tsx:1437 <select>
+  apps/web/src/scout.tsx:1449 <select>
+  apps/web/src/scout.tsx:1547 <input>
+  apps/web/src/scout.tsx:1554 <input>
+  apps/web/src/scout.tsx:1561 <input>
+  apps/web/src/scout.tsx:1568 <input>
+  apps/web/src/scout.tsx:1575 <input>
+  apps/web/src/onda12-views.tsx:190 <select>
+  apps/web/src/onda12-views.tsx:333 <input>
+  apps/web/src/onda12-views.tsx:342 <textarea>
+  apps/web/src/onda12-views.tsx:352 <input>
+  apps/web/src/onda12-views.tsx:360 <input>
+  apps/web/src/onda12-views.tsx:368 <input>
+  apps/web/src/onda12-views.tsx:376 <input>
+  apps/web/src/onda12-views.tsx:402 <select>
+  apps/web/src/onda12-views.tsx:410 <select>
+  apps/web/src/onda12-views.tsx:598 <input>
+  apps/web/src/onda12-views.tsx:609 <select>
+  apps/web/src/onda12-views.tsx:779 <select>
+  apps/web/src/onda12-views.tsx:840 <select>
+  apps/web/src/onda12-views.tsx:849 <input>
+  apps/web/src/onda12-views.tsx:859 <textarea>
+  apps/web/src/onda12-views.tsx:868 <input>
+  apps/web/src/onda13-views.tsx:265 <select>
+  apps/web/src/onda13-views.tsx:506 <textarea>
+  apps/web/src/onda14-views.tsx:465 <input>
+  apps/web/src/onda14-views.tsx:478 <input>
+  apps/web/src/onda14-views.tsx:491 <select>
+  apps/web/src/onda14-views.tsx:511 <textarea>
+  apps/web/src/onda14-views.tsx:595 <select>
+  apps/web/src/onda14-views.tsx:616 <textarea>

@@ -1,0 +1,118 @@
+{
+  "aegis": {
+    "arquivo": "aegis.glb",
+    "bytes": 183908,
+    "magic": "glTF",
+    "meshes": 31,
+    "nodes": 39,
+    "skins": 0,
+    "jointsPorSkin": [],
+    "nosComSkin": 0,
+    "animacoes": [
+      "idle",
+      "listening",
+      "processing",
+      "speaking",
+      "success",
+      "error"
+    ],
+    "rigEsqueletico": false
+  },
+  "relay": {
+    "arquivo": "relay.glb",
+    "bytes": 190224,
+    "magic": "glTF",
+    "meshes": 29,
+    "nodes": 37,
+    "skins": 0,
+    "jointsPorSkin": [],
+    "nosComSkin": 0,
+    "animacoes": [
+      "idle",
+      "listening",
+      "processing",
+      "speaking",
+      "success",
+      "error"
+    ],
+    "rigEsqueletico": false
+  },
+  "scout": {
+    "arquivo": "scout.glb",
+    "bytes": 194760,
+    "magic": "glTF",
+    "meshes": 28,
+    "nodes": 36,
+    "skins": 0,
+    "jointsPorSkin": [],
+    "nosComSkin": 0,
+    "animacoes": [
+      "idle",
+      "listening",
+      "processing",
+      "speaking",
+      "success",
+      "error"
+    ],
+    "rigEsqueletico": false
+  },
+  "meridian": {
+    "arquivo": "meridian.glb",
+    "bytes": 191200,
+    "magic": "glTF",
+    "meshes": 32,
+    "nodes": 41,
+    "skins": 0,
+    "jointsPorSkin": [],
+    "nosComSkin": 0,
+    "animacoes": [
+      "idle",
+      "listening",
+      "processing",
+      "speaking",
+      "success",
+      "error"
+    ],
+    "rigEsqueletico": false
+  },
+  "beacon": {
+    "arquivo": "beacon.glb",
+    "bytes": 186132,
+    "magic": "glTF",
+    "meshes": 28,
+    "nodes": 36,
+    "skins": 0,
+    "jointsPorSkin": [],
+    "nosComSkin": 0,
+    "animacoes": [
+      "idle",
+      "listening",
+      "processing",
+      "speaking",
+      "success",
+      "error"
+    ],
+    "rigEsqueletico": false
+  },
+  "pledge": {
+    "arquivo": "pledge.glb",
+    "bytes": 186120,
+    "magic": "glTF",
+    "meshes": 29,
+    "nodes": 37,
+    "skins": 0,
+    "jointsPorSkin": [],
+    "nosComSkin": 0,
+    "animacoes": [
+      "idle",
+      "listening",
+      "processing",
+      "speaking",
+      "success",
+      "error"
+    ],
+    "rigEsqueletico": false
+  }
+}
+
+RESUMO: 0/6 com rig esquelético (skin+joints); 6/6 com clips de animação.

@@ -166,6 +166,7 @@ function Dossier({
             Status atual: <span className={`badge ${REVIEW_BADGE[d.reviewStatus] ?? "dim"}`}>{REVIEW_LABEL[d.reviewStatus]}</span>
           </span>
           <input
+            aria-label="Observação / motivo da revisão"
             placeholder="Observação / motivo da revisão"
             value={reviewReason}
             onChange={(e) => setReviewReason(e.target.value)}
@@ -187,6 +188,7 @@ function Dossier({
             Justificativa comercial para promover ao Pipeline (nenhum contato pessoal fictício será criado):
           </label>
           <input
+            aria-label="Justificativa comercial para promover ao Pipeline"
             data-testid="dossier-opportunity-justification"
             value={justification}
             onChange={(e) => setJustification(e.target.value)}
@@ -366,6 +368,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
+              aria-label="Fonte/origem da autorização"
               placeholder="Fonte/origem da autorização (ex.: csv-licenciado-operador)"
               value={fonte}
               onChange={(e) => setFonte(e.target.value)}
@@ -382,6 +385,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           </div>
           <textarea
             rows={5}
+            aria-label="CSV de empresas (cnpj, razao_social, nome_fantasia, cnae, porte, situacao, municipio, uf)"
             data-testid="scout-csv-input"
             placeholder={"cnpj,razao_social,nome_fantasia,cnae,porte,situacao,municipio,uf"}
             value={csv}
@@ -436,6 +440,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
         <h2>Empresas identificadas ({total})</h2>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <input
+            aria-label="Buscar razão social / fantasia / CNPJ"
             placeholder="Buscar razão social / fantasia / CNPJ"
             data-testid="scout-filter-q"
             value={filters.q ?? ""}
@@ -443,6 +448,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
             style={{ minWidth: 200 }}
           />
           <select
+            aria-label="Filtrar empresas por status de revisão"
             data-testid="scout-filter-status"
             value={filters.reviewStatus}
             onChange={(e) => setF("reviewStatus", e.target.value)}
@@ -454,6 +460,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
             <option value="archived">arquivadas</option>
           </select>
           <input
+            aria-label="Filtrar empresas por UF"
             placeholder="UF"
             data-testid="scout-filter-uf"
             style={{ width: 70 }}
@@ -461,6 +468,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
             onChange={(e) => setF("uf", e.target.value)}
           />
           <input
+            aria-label="Score mínimo"
             placeholder="score mín."
             data-testid="scout-filter-minscore"
             style={{ width: 95 }}
@@ -804,6 +812,7 @@ function OpportunityDetailPanel({
           <h4>Movimentar Etapa Comercial (G134)</h4>
           <div style={{ display: "grid", gap: 8 }}>
             <select
+              aria-label="Etapa comercial de destino"
               data-testid="pipeline-transition-select"
               value={toStage || validTransitions[0] || ""}
               onChange={(e) => setToStage(e.target.value)}
@@ -815,6 +824,7 @@ function OpportunityDetailPanel({
               ))}
             </select>
             <input
+              aria-label="Motivo da transição (obrigatório para lost / archived)"
               data-testid="pipeline-transition-reason"
               placeholder="Motivo da transição (obrigatório para lost / archived)"
               value={stageReason}
@@ -846,6 +856,7 @@ function OpportunityDetailPanel({
           </p>
           <div style={{ display: "grid", gap: 8 }}>
             <select
+              aria-label="Prioridade comercial"
               data-testid="pipeline-priority-select"
               value={priority || opp.priority}
               onChange={(e) => setPriority(e.target.value)}
@@ -856,6 +867,7 @@ function OpportunityDetailPanel({
               <option value="critical">critical (crítica)</option>
             </select>
             <input
+              aria-label="Justificativa da mudança de prioridade"
               data-testid="pipeline-priority-reason"
               placeholder="Justificativa da mudança de prioridade"
               value={priorityReason}
@@ -1189,6 +1201,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
         <h3>2. Oportunidades Comerciais no Pipeline ({total})</h3>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           <input
+            aria-label="Pesquisar empresa, CNPJ, próxima ação"
             placeholder="Pesquisar empresa, CNPJ, próxima ação…"
             data-testid="pipeline-filter-q"
             value={filters.q ?? ""}
@@ -1196,6 +1209,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
             style={{ minWidth: 210 }}
           />
           <select
+            aria-label="Filtrar oportunidades por etapa"
             data-testid="pipeline-filter-stage"
             value={filters.stage ?? ""}
             onChange={(e) => setF("stage", e.target.value)}
@@ -1208,6 +1222,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
             ))}
           </select>
           <select
+            aria-label="Filtrar oportunidades por agente"
             data-testid="pipeline-filter-agent"
             value={filters.currentAgentId ?? ""}
             onChange={(e) => setF("currentAgentId", e.target.value)}
@@ -1220,6 +1235,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
             ))}
           </select>
           <select
+            aria-label="Filtrar oportunidades por prioridade"
             data-testid="pipeline-filter-priority"
             value={filters.priority ?? ""}
             onChange={(e) => setF("priority", e.target.value)}
@@ -1231,6 +1247,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
             <option value="critical">critical</option>
           </select>
           <input
+            aria-label="ICP mínimo"
             placeholder="ICP mín."
             style={{ width: 90 }}
             value={filters.minScore ?? ""}
@@ -1429,12 +1446,14 @@ export function CostsView() {
       {/* Filtros por missão, agente e tipo (real vs simulado) */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <input
+          aria-label="Filtrar custos por missionId"
           placeholder="Filtrar por missionId"
           data-testid="costs-filter-mission"
           value={filters.missionId ?? ""}
           onChange={(e) => setF("missionId", e.target.value)}
         />
         <select
+          aria-label="Filtrar custos por agente"
           data-testid="costs-filter-agent"
           value={filters.agentId ?? ""}
           onChange={(e) => setF("agentId", e.target.value)}
@@ -1447,6 +1466,7 @@ export function CostsView() {
           ))}
         </select>
         <select
+          aria-label="Filtrar custos por tipo (real ou simulado)"
           data-testid="costs-filter-simulated"
           value={filters.simulated ?? ""}
           onChange={(e) => setF("simulated", e.target.value)}
@@ -1545,6 +1565,7 @@ export function CostsView() {
         <h4>Registrar tarifa versionada (restrito a owner)</h4>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <input
+            aria-label="Versão da tarifa"
             placeholder="Versão"
             data-testid="tariff-version"
             value={tariffForm.version}
@@ -1552,6 +1573,7 @@ export function CostsView() {
             style={{ width: 130 }}
           />
           <input
+            aria-label="Provedor da tarifa"
             placeholder="Provider"
             data-testid="tariff-provider"
             value={tariffForm.provider}
@@ -1559,6 +1581,7 @@ export function CostsView() {
             style={{ width: 120 }}
           />
           <input
+            aria-label="Modelo da tarifa"
             placeholder="Model"
             data-testid="tariff-model"
             value={tariffForm.model}
@@ -1566,6 +1589,7 @@ export function CostsView() {
             style={{ width: 170 }}
           />
           <input
+            aria-label="Preço de entrada por 1 milhão de tokens"
             placeholder="In/1M"
             data-testid="tariff-in"
             value={tariffForm.inputPer1MTokens}
@@ -1573,6 +1597,7 @@ export function CostsView() {
             style={{ width: 80 }}
           />
           <input
+            aria-label="Preço de saída por 1 milhão de tokens"
             placeholder="Out/1M"
             data-testid="tariff-out"
             value={tariffForm.outputPer1MTokens}

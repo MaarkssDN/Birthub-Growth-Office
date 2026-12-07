@@ -15,10 +15,13 @@
     "lint": "pnpm -r run lint && eslint tests",
     "typecheck": "pnpm -r run typecheck",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "test:packages": "pnpm -r run test",
     "build": "pnpm --workspace-concurrency=2 -r run build",
     "db:generate": "node --env-file-if-exists=.env scripts/prisma-safe-generate.mjs",
+    "db:generate:offline": "node scripts/prisma-generate-offline.mjs",
     "db:migrate": "node --env-file-if-exists=.env scripts/prisma-safe-generate.mjs --deploy",
+    "db:migrate:pglite": "node scripts/pglite-apply-migrations.mjs",
     "db:up": "docker compose -f infra/compose/docker-compose.yml up -d",
     "db:down": "docker compose -f infra/compose/docker-compose.yml down"
   },
@@ -34,13 +37,15 @@
     "@eslint/js": "^9.17.0",
     "@gltf-transform/core": "^4.5.1",
     "@prisma/client": "6.19.3",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "^9.17.0",
+    "globals": "14.0.0",
     "playwright-core": "1.49.1",
     "prisma": "6.19.3",
-    "redis-memory-server": "0.17.2",
-    "tsx": "4.19.2",
+    "redis-memory-server": "0.18.1",
+    "tsx": "4.23.15",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.0",
-    "vitest": "^3.0.5"
+    "vitest": "^4.1.12"
   }
 }

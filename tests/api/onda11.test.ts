@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../apps/api/src/app";
 import { MemoryCostStore, Store } from "@bgo/commercial";
 import { PrismaCompanyStore, PrismaCostStore, PrismaOpportunityStore, PrismaStore, prisma as getPrisma } from "@bgo/db";
+import { startTestPostgres, stopTestPostgres } from "../helpers/pglite-test-db";
 
 const CSV_VALID = [
   "cnpj,razao_social,nome_fantasia,cnae,porte,situacao,municipio,uf",
@@ -25,6 +26,13 @@ function createTestApp(costLimits?: { dailyUnits?: number; monthlyUnits?: number
 }
 
 describe("Onda 11 — Empresa → Oportunidade, 6 Agentes, Pipeline e Aprovações (G131-G136, G141)", () => {
+  // GENESIS G02: G140/G141 exige Postgres real — sobe PGlite efêmero (helper).
+  beforeAll(async () => {
+    await startTestPostgres(5443);
+  }, 60000);
+  afterAll(async () => {
+    await stopTestPostgres();
+  });
   it("G131/G132/G133: promove somente empresa aprovada, preserva proveniência sem criar contato fictício e garante deduplicação concorrente", async () => {
     const app = createTestApp();
 

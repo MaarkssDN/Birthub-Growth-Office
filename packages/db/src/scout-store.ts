@@ -387,6 +387,7 @@ export class PrismaOpportunityStore implements OpportunityStorePort {
           approvedBy: input.approvedBy,
           approvedAt: now,
           ...(input.ownerId !== undefined ? { ownerId: input.ownerId } : {}),
+          ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
           correlationId: input.correlationId,
           lastActivityAt: now,
         },
@@ -672,6 +673,10 @@ export class PrismaOpportunityStore implements OpportunityStorePort {
   }
 
   async opportunityHistory(opportunityId: string): Promise<OpportunityHistory[]> {
+    // ABS04 (Onda 22): o histórico era lido por opportunityId puro, sem
+    // verificar o dono — primeiro prova que a oportunidade é deste workspace.
+    const opp = await this.getOpportunity(opportunityId);
+    if (!opp) return [];
     const rows = await this.prisma.opportunityHistory.findMany({
       where: { opportunityId },
       orderBy: { occurredAt: "asc" },

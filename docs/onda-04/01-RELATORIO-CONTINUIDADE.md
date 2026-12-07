@@ -17,4 +17,4 @@ Data: 2026-11-13 · Branch: `feat/onda-04-finalizacao`
 
 ## Divergências resolvidas
 - Senhas dos scripts Playwright unificadas via `BGO_TEST_PASSWORD`
-  (fallback `bgo-dev-local-2026`, a senha semeada no `.env` local).
+  (valor anterior removido na GENESIS G02 — senha em claro no repo; sem senha padrão).

@@ -1,0 +1,4 @@
+7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f  apps/web/public/fonts/ibmplexmono-400.woff2
+cecb8f0bc58b996a828bc0a23e2814e4acec33f0f531adf565c0248e242061e1  apps/web/public/fonts/ibmplexmono-600.woff2
+3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62  apps/web/public/fonts/inter-var.woff2
+811e11966d29f3a01fcb19b087b61ac067d380665a55aebb7fcdf2cda95e4a93  apps/web/public/fonts/sora-var.woff2

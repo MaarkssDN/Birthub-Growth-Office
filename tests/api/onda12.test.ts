@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../apps/api/src/app";
 import {
   Store,
@@ -9,6 +9,7 @@ import {
   PrismaOfferCatalogStore,
   prisma as getPrisma,
 } from "@bgo/db";
+import { startTestPostgres, stopTestPostgres } from "../helpers/pglite-test-db";
 import type { CommercialIcpProfile, CommercialOfferItem, CommunicationDispatch } from "@bgo/contracts";
 
 const headersOp = { "x-bgo-user": "user:operator_1", "x-bgo-role": "operator" };
@@ -23,6 +24,13 @@ function createTestApp() {
 }
 
 describe("Onda 12 — ICP Dinâmico, Ativação Controlada, Inteligência Cooperativa e Sandbox (G150-G164)", () => {
+  // GENESIS G02: G164 exige Postgres real — sobe PGlite efêmero (helper).
+  beforeAll(async () => {
+    await startTestPostgres(5444);
+  }, 60000);
+  afterAll(async () => {
+    await stopTestPostgres();
+  });
   it("G150-G153: Gerencia ciclo de vida do ICP dinâmico, versionamento, aprovação supervisionada e comparação", async () => {
     const app = createTestApp();
 
@@ -274,7 +282,7 @@ describe("Onda 12 — ICP Dinâmico, Ativação Controlada, Inteligência Cooper
     });
     expect(valApproved.statusCode).toBe(200);
     expect(valApproved.json().valid).toBe(true);
-    expect(valApproved.json().approvedClaims.map((c: any) => c.id)).toContain(newItem.id);
+    expect(valApproved.json().approvedClaims.map((c: { id: string }) => c.id)).toContain(newItem.id);
   });
 
   it("G159-G163: Missão cooperativa dos 6 agentes emite fatos, inferências, recomendações e valida claims de oferta", async () => {

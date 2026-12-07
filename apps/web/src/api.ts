@@ -1,3 +1,87 @@
+import type {
+  AiInferenceLog,
+  AiProviderRegistry,
+  CommercialDraft,
+  CommercialIcpHistory,
+  CommercialIcpProfile,
+  CommercialOfferItem,
+  CommercialReadinessReport,
+  CommunicationDispatch,
+  ConsolidatedCommercialDossier,
+  PilotMetricsReport,
+} from "@bgo/contracts";
+
+/**
+ * ABS07-T05: shapes de resposta sem equivalente em @bgo/contracts
+ * (vivem em @bgo/commercial, do qual o web NÃO depende). Espelham o
+ * contrato do servidor; se o servidor mudar, o typecheck aponta aqui.
+ */
+/** Espelha IcpComparisonResult (@bgo/commercial, icp-engine.ts). */
+export interface IcpComparison {
+  company: { cnpj: string; razaoSocial: string };
+  profileA: { id: string; name: string; version: number; score: number; excluded: boolean };
+  profileB: { id: string; name: string; version: number; score: number; excluded: boolean };
+  scoreDifference: number;
+  reasonsAdded: string[];
+  reasonsRemoved: string[];
+  gapsAdded: string[];
+  gapsRemoved: string[];
+}
+/** Espelha SandboxDispatchResult (@bgo/commercial, communication-sandbox.ts). */
+export interface SandboxDispatchResult {
+  dispatch: CommunicationDispatch;
+  duplicated: boolean;
+  simulatedPayload: {
+    channel: string;
+    recipientMasked: string;
+    subject?: string;
+    bodyLength: number;
+    headers: Record<string, string>;
+  };
+}
+/** Retorno de POST /api/ai/providers/:id/test (router.testProvider). */
+export interface AiProviderTestResult {
+  ok: boolean;
+  provider?: string;
+  model?: string;
+  status?: string;
+  latencyMs?: number;
+  error?: string;
+  output?: string;
+}
+/** Retorno de POST /api/ai/meridian-diagnose (campos renderizados na view). */
+export interface MeridianDiagnosisResult {
+  provider: string;
+  model: string;
+  latencyMs?: number;
+  simulated: boolean;
+  isLocal?: boolean;
+  diagnosis?: string;
+  output?: string;
+  justification?: string;
+  nextAction?: string;
+  confidence?: number;
+  rejectedReason?: string;
+  correlationId?: string;
+}
+/** Retorno de POST /api/ai/agent-task (mesmo inline que já existia aqui). */
+export interface AgentTaskResult {
+  ok: boolean;
+  simulated: boolean;
+  agentId: string;
+  provider: string;
+  model: string;
+  promptKey: string;
+  promptVersion: string;
+  missionType?: string;
+  fallbackUsed?: boolean;
+  output?: string;
+  parsed?: Record<string, unknown>;
+  rejectedReason?: string;
+  latencyMs?: number;
+  correlationId?: string;
+}
+
 const API = "/api";
 
 let authToken: string | null = sessionStorage.getItem("bgo_token");
@@ -17,6 +101,13 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!res.ok) {
+    // NEXUS N09-T04 (401): token expirado/inválido com sessão ativa — limpa o
+    // token e avisa o App (evento bgo:unauthorized) para exibir o aviso de
+    // sessão expirada. Sem token (ex.: /auth/me na carga) não dispara nada.
+    if (res.status === 401 && authToken) {
+      setAuthToken(null);
+      window.dispatchEvent(new Event("bgo:unauthorized"));
+    }
     const body = await res.json().catch(() => ({}));
     throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
   }
@@ -88,7 +179,10 @@ export interface Persona {
 }
 
 export interface AgentState extends CatalogAgent {
-  visual: { state: string; awaitingApproval: boolean; simulated: boolean };
+  visual: { state: string; awaitingApproval: boolean; simulated: boolean; policyBlocked?: boolean };
+  lastRunStatus?: string | null;
+  lastRunError?: string | null;
+  lastRunPolicyBlocked?: boolean;
 }
 
 export interface EventItem {
@@ -406,25 +500,25 @@ export const api = {
 
   // ---- Onda 12: ICP Dinâmico, Comunicação e Oferta Comercial ----
   listIcpProfiles: (status?: string) =>
-    req<{ profiles: any[]; total: number }>(`/icp/profiles${status ? `?status=${status}` : ""}`),
-  getActiveIcp: () => req<any>("/icp/active"),
-  getIcpProfile: (id: string) => req<{ profile: any; history: any[] }>(`/icp/profiles/${id}`),
-  createIcpProfile: (body: any) =>
-    req<any>("/icp/profiles", { method: "POST", body: JSON.stringify(body) }),
-  versionIcpProfile: (id: string, body: any) =>
-    req<any>(`/icp/profiles/${id}/version`, { method: "POST", body: JSON.stringify(body) }),
+    req<{ profiles: CommercialIcpProfile[]; total: number }>(`/icp/profiles${status ? `?status=${status}` : ""}`),
+  getActiveIcp: () => req<CommercialIcpProfile>("/icp/active"),
+  getIcpProfile: (id: string) => req<{ profile: CommercialIcpProfile; history: CommercialIcpHistory[] }>(`/icp/profiles/${id}`),
+  createIcpProfile: (body: Partial<CommercialIcpProfile>) =>
+    req<CommercialIcpProfile>("/icp/profiles", { method: "POST", body: JSON.stringify(body) }),
+  versionIcpProfile: (id: string, body: Partial<CommercialIcpProfile>) =>
+    req<CommercialIcpProfile>(`/icp/profiles/${id}/version`, { method: "POST", body: JSON.stringify(body) }),
   submitIcpApproval: (id: string) =>
-    req<{ profile: any; approval: any }>(`/icp/profiles/${id}/submit-approval`, { method: "POST" }),
-  compareIcp: (body: { profileAId: string; profileBId: string; companyId?: string; companyData?: any }) =>
-    req<any>("/icp/compare", { method: "POST", body: JSON.stringify(body) }),
+    req<{ profile: CommercialIcpProfile; approval: Approval }>(`/icp/profiles/${id}/submit-approval`, { method: "POST" }),
+  compareIcp: (body: { profileAId: string; profileBId: string; companyId?: string; companyData?: Record<string, unknown> }) =>
+    req<IcpComparison>("/icp/compare", { method: "POST", body: JSON.stringify(body) }),
 
   listCommunicationDrafts: (opportunityId?: string, status?: string) => {
     const qs = new URLSearchParams();
     if (opportunityId) qs.set("opportunityId", opportunityId);
     if (status) qs.set("status", status);
-    return req<{ drafts: any[]; total: number }>(`/communication/drafts${qs.toString() ? `?${qs}` : ""}`);
+    return req<{ drafts: CommercialDraft[]; total: number }>(`/communication/drafts${qs.toString() ? `?${qs}` : ""}`);
   },
-  getCommunicationDraft: (id: string) => req<any>(`/communication/drafts/${id}`),
+  getCommunicationDraft: (id: string) => req<CommercialDraft>(`/communication/drafts/${id}`),
   dispatchCommunicationSandbox: (body: {
     channel?: string;
     recipient: string;
@@ -435,59 +529,107 @@ export const api = {
     opportunityId?: string;
     correlationId?: string;
   }) =>
-    req<{
-      dispatch: any;
-      duplicated: boolean;
-      simulatedPayload: { channel: string; recipientMasked: string; subject?: string; bodyLength: number; headers: Record<string, string> };
-    }>("/communication/sandbox/dispatch", { method: "POST", body: JSON.stringify(body) }),
+    req<SandboxDispatchResult>("/communication/sandbox/dispatch", { method: "POST", body: JSON.stringify(body) }),
   listCommunicationDispatches: (channel?: string, status?: string) => {
     const qs = new URLSearchParams();
     if (channel) qs.set("channel", channel);
     if (status) qs.set("status", status);
-    return req<{ dispatches: any[]; total: number }>(`/communication/dispatches${qs.toString() ? `?${qs}` : ""}`);
+    return req<{ dispatches: CommunicationDispatch[]; total: number }>(`/communication/dispatches${qs.toString() ? `?${qs}` : ""}`);
   },
 
   listOfferCatalog: (category?: string, status?: string) => {
     const qs = new URLSearchParams();
     if (category) qs.set("category", category);
     if (status) qs.set("status", status);
-    return req<{ items: any[]; total: number }>(`/offer-catalog${qs.toString() ? `?${qs}` : ""}`);
+    return req<{ items: CommercialOfferItem[]; total: number }>(`/offer-catalog${qs.toString() ? `?${qs}` : ""}`);
   },
   createOfferItem: (body: { category: string; title: string; content: string; evidenceUrl?: string }) =>
-    req<any>("/offer-catalog", { method: "POST", body: JSON.stringify(body) }),
+    req<CommercialOfferItem>("/offer-catalog", { method: "POST", body: JSON.stringify(body) }),
   reviewOfferItem: (id: string, decision: "approved" | "rejected", reason?: string) =>
-    req<any>(`/offer-catalog/${id}/review`, { method: "POST", body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }) }),
+    req<CommercialOfferItem>(`/offer-catalog/${id}/review`, { method: "POST", body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }) }),
   validateOfferClaims: (claimRefs: string[]) =>
-    req<{ valid: boolean; approvedClaims: any[]; unapprovedClaims: string[]; pendingClaims: string[]; errorMessage?: string }>(
+    req<{ valid: boolean; approvedClaims: CommercialOfferItem[]; unapprovedClaims: string[]; pendingClaims: string[]; errorMessage?: string }>(
       "/offer-catalog/validate",
       { method: "POST", body: JSON.stringify({ claimRefs }) },
     ),
 
   // ---- Onda 13: Piloto Comercial Supervisionado, Ficha Consolidada e Métricas ----
-  getCommercialReadiness: () => req<any>("/commercial/readiness"),
-  getConsolidatedDossier: (oppId: string) => req<any>(`/commercial/dossier/${oppId}`),
+  getCommercialReadiness: () => req<CommercialReadinessReport>("/commercial/readiness"),
+  getConsolidatedDossier: (oppId: string) => req<ConsolidatedCommercialDossier>(`/commercial/dossier/${oppId}`),
   onboardLeadOpportunity: (leadId: string, body?: { runMissionNow?: boolean; icpProfileId?: string }) =>
-    req<any>(`/leads/${leadId}/onboard-opportunity`, { method: "POST", body: JSON.stringify(body ?? {}) }),
-  getPilotMetrics: () => req<any>("/metrics/pilot"),
+    req<{ lead: Lead; opportunity: OpportunityRecord; company?: ScoutCompany; missionResult?: Record<string, unknown> }>(
+      `/leads/${leadId}/onboard-opportunity`,
+      { method: "POST", body: JSON.stringify(body ?? {}) },
+    ),
+  getPilotMetrics: () => req<PilotMetricsReport>("/metrics/pilot"),
   reviewConsolidatedDossier: (oppId: string, decision: "approved" | "rejected", reason?: string) =>
-    req<any>(`/opportunities/${oppId}/dossier/review`, {
+    req<{
+      success: boolean;
+      decision: "approved" | "rejected";
+      approval: Approval;
+      opportunity: OpportunityRecord;
+      externalSendBlocked: true;
+      note: string;
+    }>(`/opportunities/${oppId}/dossier/review`, {
       method: "POST",
       body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }),
     }),
 
   // ---- Onda 14: Central de Provedores de IA Real e Multiprovedor ----
-  getAiProviders: () => req<any>("/ai/providers"),
-  testAiProvider: (id: string) => req<any>(`/ai/providers/${id}/test`, { method: "POST" }),
+  getAiProviders: () => req<AiProviderRegistry>("/ai/providers"),
+  testAiProvider: (id: string) => req<AiProviderTestResult>(`/ai/providers/${id}/test`, { method: "POST" }),
   updateAiPriority: (priority: string[]) =>
-    req<any>("/ai/providers/priority", { method: "POST", body: JSON.stringify({ priority }) }),
-  getAiHistory: () => req<any>("/ai/history"),
-  diagnoseWithAi: (body: any) =>
-    req<any>("/ai/meridian-diagnose", { method: "POST", body: JSON.stringify(body) }),
-  agentTask: (body: { agentId: string; input: Record<string, unknown>; missionId?: string }) =>
+    req<AiProviderRegistry>("/ai/providers/priority", { method: "POST", body: JSON.stringify({ priority }) }),
+  getAiHistory: () => req<{ history: AiInferenceLog[]; total: number }>("/ai/history"),
+  diagnoseWithAi: (body: Record<string, unknown>) =>
+    req<MeridianDiagnosisResult>("/ai/meridian-diagnose", { method: "POST", body: JSON.stringify(body) }),
+  agentTask: (body: { agentId: string; input: Record<string, unknown>; missionId?: string; missionType?: string; preferredProvider?: string }) =>
+    req<AgentTaskResult>("/ai/agent-task", { method: "POST", body: JSON.stringify(body) }),
+
+  // ---- Onda 21/22 (ABS04): Analytics + Cadência/LGPD + Config do workspace ----
+  analyticsFunnel: () =>
     req<{
-      ok: boolean; simulated: boolean; agentId: string; provider: string; model: string;
-      promptKey: string; promptVersion: string; output?: string;
-      parsed?: Record<string, unknown>; rejectedReason?: string;
-      latencyMs?: number; correlationId?: string;
-    }>("/ai/agent-task", { method: "POST", body: JSON.stringify(body) }),
+      funnel: import("./onda21-views").FunnelReport;
+      reconciliation: { ok: boolean; mismatches: string[] };
+    }>("/analytics/funnel"),
+  analyticsCohort: () =>
+    req<{ workspaceId: string; cohorts: import("./onda21-views").CohortWeek[] }>("/analytics/cohort"),
+  analyticsStageTimes: () =>
+    req<{ workspaceId: string; stageTimes: import("./onda21-views").StageTime[] }>("/analytics/stage-times"),
+  cadenceReport: (week?: string) =>
+    req<import("./onda21-views").WeeklyCadenceReport>(`/cadence/report${week ? `?week=${week}` : ""}`),
+  cadences: () => req<{ cadences: import("./onda21-views").CadenceRow[] }>("/cadences"),
+  opportunityCadence: (id: string) => req<import("./onda21-views").CadenceRow>(`/opportunities/${id}/cadence`),
+  privacyRetention: () =>
+    req<{ policies: import("./onda21-views").RetentionPolicyRow[] }>("/privacy/retention"),
+  privacyPurges: () => req<{ purges: import("./onda21-views").PurgeRow[] }>("/privacy/purges"),
+  leadConsent: (leadId: string) =>
+    req<{
+      leadId: string;
+      latest: Record<string, import("./onda21-views").ConsentRow>;
+      history: import("./onda21-views").ConsentRow[];
+    }>(`/privacy/leads/${leadId}/consent`),
+  workspaceConfig: () =>
+    req<{ config: import("./onda21-views").WorkspaceConfigRow }>("/workspace/config"),
+
+  // ---- Ondas 23–27 (ABS05): CNPJ, enriquecimento, canais dry-run, Ops ----
+  cnpjSource: () => req<import("./onda23-views").CnpjSource>("/cnpj/source"),
+  verifyDomain: (domain: string) =>
+    req<import("./onda23-views").DomainVerificationView>("/enrichment/verify-domain", {
+      method: "POST",
+      body: JSON.stringify({ domain }),
+    }),
+  enrichmentDossier: (body: { dossier: Record<string, unknown>; verifiedFields?: string[]; inferredFields?: string[] }) =>
+    req<import("./onda23-views").EnrichmentDossierView>("/enrichment/dossier", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  channelsDryRuns: () =>
+    req<{ dryRuns: { id: string; channel: string; recipient: string; status: string; sent: boolean }[] }>("/channels/dry-runs"),
+  opsDashboard: () =>
+    req<{
+      generatedAt: string;
+      queues: Record<string, { waiting: number; active: number; failed: number; latency: { p50: number | null; p95: number | null; samples: number } }>;
+      costToday: { totalCostUnits: number; byProvider: Record<string, number> };
+    }>("/ops/dashboard"),
 };

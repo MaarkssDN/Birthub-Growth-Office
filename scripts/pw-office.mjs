@@ -12,7 +12,7 @@ page.on("console", (m) => { if (m.type() === "error") results.push("CONSOLE-ERR 
 
 await page.goto("http://127.0.0.1:4180/", { waitUntil: "domcontentloaded" });
 await page.locator(".card").last().locator("input[type=email]").fill("owner@bgo.local");
-await page.locator(".card").last().locator("input[type=password]").fill(process.env.BGO_TEST_PASSWORD ?? "bgo-dev-local-2026");
+await page.locator(".card").last().locator("input[type=password]").fill((process.env.BGO_TEST_PASSWORD ?? (() => { throw new Error("BGO_TEST_PASSWORD não definida (GENESIS G02: sem senha padrão)"); })()));
 await page.click("button:has-text('Entrar')");
 await page.waitForSelector("text=Fluxo demonstrativo", { timeout: 8000 });
 ok("login", true);
@@ -44,7 +44,7 @@ const mp = await mctx.newPage();
 mp.on("pageerror", (e) => results.push("MOBILE PAGEERROR " + e.message));
 await mp.goto("http://127.0.0.1:4180/", { waitUntil: "domcontentloaded" });
 await mp.locator(".card").last().locator("input[type=email]").fill("owner@bgo.local");
-await mp.locator(".card").last().locator("input[type=password]").fill(process.env.BGO_TEST_PASSWORD ?? "bgo-dev-local-2026");
+await mp.locator(".card").last().locator("input[type=password]").fill((process.env.BGO_TEST_PASSWORD ?? (() => { throw new Error("BGO_TEST_PASSWORD não definida (GENESIS G02: sem senha padrão)"); })()));
 await mp.click("button:has-text('Entrar')");
 await mp.waitForSelector("text=Fluxo demonstrativo", { timeout: 8000 });
 await mp.click("nav >> text=Escritório");

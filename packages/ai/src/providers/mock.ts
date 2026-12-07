@@ -4,44 +4,19 @@ import type {
   CompletionResult,
   AiProviderStatus,
 } from "../types";
+import { PROMPT_REGISTRY } from "../prompts";
 
-export const PROMPTS: Record<string, { version: string; template: string }> = {
-  "meridian.qualify.v1": {
-    version: "prompt-v1",
-    template:
-      "Você é Meridian, qualificador SDR do Birthub Growth Office. Avalie o lead {{lead}} contra o ICP {{icp}} usando a rubrica {{rubric}}. Responda APENAS JSON: {score, gaps[], recommendation}.",
-  },
-  "scout.research.v1": {
-    version: "prompt-v1",
-    template:
-      "Você é Scout, pesquisador de contas. Para a conta {{company}}, liste fontes públicas verificáveis e sinais de fit. Responda JSON: {sources[], signals[]}.",
-  },
-  "beacon.draft.v1": {
-    version: "prompt-v1",
-    template:
-      "Você é Beacon, preparador de abordagens. Escreva rascunho de primeira abordagem para {{lead}} usando SOMENTE claims aprovados: {{claims}}. Nunca prometa preço/SLA/features pendentes. Retorne texto do rascunho.",
-  },
-  "relay.plan.v1": {
-    version: "prompt-v1",
-    template:
-      "Você é Relay, coordenador comercial. Dada a missão {{mission}}, proponha a sequência de tarefas e responsáveis. Retorne JSON: {steps[]}.",
-  },
-  "pledge.followup.v1": {
-    version: "prompt-v1",
-    template:
-      "Você é Pledge, compromissos e follow-up. Para o lead {{lead}} e estágio {{stage}}, proponha o próximo compromisso e lembrete. Retorne JSON: {commitment, remindAt}.",
-  },
-  "meridian.diagnose.v1": {
-    version: "prompt-v2",
-    template:
-      "Você é Meridian, qualificador SDR do Birthub Growth Office. Produza um diagnóstico comercial ESTRUTURADO do lead {{lead}} contra o ICP {{icp}} e rubrica {{rubric}}. Responda APENAS JSON válido: {diagnosis:string, justification:string, confidence:number(0-1), nextAction:string, claimRefs:string[]}. REGRAS DURAS: nunca invente preços, funcionalidades, prazos, SLA ou cases; use somente claimRefs aprovados em {{approvedClaims}}; se faltar informação, declare em justification e reduza confidence.",
-  },
-  "aegis.supervise.v1": {
-    version: "prompt-v1",
-    template:
-      "Você é Aegis, supervisor central. Revise a missão {{mission}} quanto a riscos, aprovações pendentes e conformidade de claims. Retorne JSON: {risks[], approvalsNeeded[]}.",
-  },
-};
+/**
+ * Templates canônicos do provedor mock — derivados do registro versionado
+ * (prompts.ts, Ondas 16/28). O mock NÃO tem templates próprios: ele responde
+ * de forma determinística aos promptKeys do registro.
+ */
+export const PROMPTS: Record<string, { version: string; template: string }> = Object.fromEntries(
+  PROMPT_REGISTRY.filter((p) => p.status === "active").map((p) => [
+    p.key,
+    { version: p.version, template: p.template },
+  ]),
+);
 
 export class MockDeterministicProvider implements ProviderAdapter {
   readonly id = "mock";

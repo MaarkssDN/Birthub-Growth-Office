@@ -48,8 +48,8 @@ const connOpts = (url: string) => ({ url, maxRetriesPerRequest: null as null });
 const CANCEL_SET = "bgo:cancel-requests";
 
 export class PersistentQueue {
-  readonly name = "bgo-jobs";
-  readonly dlqName = "bgo-dlq";
+  readonly name: string;
+  readonly dlqName: string;
   private readonly redisUrl: string;
   private queue: RedisQueue<PersistentJobData>;
   private dlq: RedisQueue<PersistentJobData>;
@@ -57,13 +57,34 @@ export class PersistentQueue {
   private handlers = new Map<string, JobHandler>();
   private processedKeys = new Set<string>();
   private readonly redis: Redis;
+  /** NEXUS N10/N11: contadores do consumidor + heartbeat (observabilidade). */
+  private processedCount = 0;
+  private failedCount = 0;
+  private startedAt = Date.now();
+  private heartbeatTimer: NodeJS.Timeout | undefined;
+  private heartbeatStore = "memory";
+  /** ABS06-T05: escrita de heartbeat em voo (close() a aguarda). */
+  private heartbeatWrite: Promise<void> | undefined;
 
-  constructor(redisUrl: string) {
+  /**
+   * @param redisUrl URL do Redis (loopback; bgo_6387 em produção local).
+   * @param queueName nome da fila BullMQ (padrão `bgo-jobs`; a fila de
+   *   cadência usa `bgo-cadence` — ABS03/Onda 19). A DLQ deriva do nome.
+   */
+  constructor(redisUrl: string, queueName = "bgo-jobs") {
+    this.name = queueName;
+    this.dlqName = `${queueName}-dlq`;
     this.redisUrl = redisUrl;
     const connection = connOpts(redisUrl);
     this.queue = new RedisQueue<PersistentJobData>(this.name, { connection });
     this.dlq = new RedisQueue<PersistentJobData>(this.dlqName, { connection });
     this.redis = new Redis(redisUrl, { maxRetriesPerRequest: null });
+    // ABS06-T05: ioredis emite 'error' na instância quando o socket fecha
+    // (ex.: quit() com comando em voo). Sem listener, o evento vira exceção
+    // não capturada e derruba o processo/run de testes — mesmo com o comando
+    // rejeitado já tratado pelo chamador. O listener NÃO esconde falhas: os
+    // comandos continuam rejeitando a promise (visível a quem await/catch).
+    this.redis.on("error", () => undefined);
   }
 
   register(type: string, handler: JobHandler): void {
@@ -117,6 +138,7 @@ export class PersistentQueue {
         };
         await handler(job.data, ctx);
         this.processedKeys.add(key);
+        this.processedCount += 1;
         await this.redis.srem(CANCEL_SET, key).catch(() => undefined);
       },
       {
@@ -130,6 +152,7 @@ export class PersistentQueue {
     this.worker.on("failed", (job, err) => {
       void (async () => {
         if (!job) return;
+        this.failedCount += 1;
         await this.redis.srem(CANCEL_SET, job.data.idempotencyKey).catch(() => undefined);
         const max = job.opts.attempts ?? 3;
         if (job.attemptsMade >= max) {
@@ -190,8 +213,105 @@ export class PersistentQueue {
     return { main, dlq: dlqCounts };
   }
 
+  /**
+   * NEXUS N10/N11 — contadores do consumidor (jobs concluídos/falhos desde o
+   * boot desta instância da fila) e heartbeat do worker.
+   * O worker escreve `bgo:worker:heartbeat` a cada 5 s (TTL 30 s); a API lê
+   * via readHeartbeat() e expõe em /api/ops/health. Sem heartbeat recente o
+   * worker é reportado como parado — nunca como "vivo" por suposição.
+   */
+  stats(): { processed: number; failed: number; uptimeSec: number } {
+    return {
+      processed: this.processedCount,
+      failed: this.failedCount,
+      uptimeSec: Math.floor((Date.now() - this.startedAt) / 1000),
+    };
+  }
+
+  async writeHeartbeat(
+    store: string,
+    override?: { processed: number; failed: number; uptimeSec: number },
+  ): Promise<void> {
+    const s = override ?? this.stats();
+    await this.redis.set(
+      "bgo:worker:heartbeat",
+      JSON.stringify({
+        at: new Date().toISOString(),
+        backend: "bullmq",
+        store,
+        processed: s.processed,
+        failed: s.failed,
+        uptimeSec: s.uptimeSec,
+      }),
+      "EX",
+      30,
+    );
+  }
+
+  async readHeartbeat(): Promise<{
+    at: string;
+    backend: string;
+    store: string;
+    processed: number;
+    failed: number;
+    uptimeSec: number;
+  } | null> {
+    const raw = await this.redis.get("bgo:worker:heartbeat");
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as {
+        at: string;
+        backend: string;
+        store: string;
+        processed: number;
+        failed: number;
+        uptimeSec: number;
+      };
+      if (typeof parsed.at !== "string") return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Inicia o heartbeat periódico (worker standalone); devolve stop(). */
+  startHeartbeat(store: string, intervalMs = 5000): () => void {
+    this.heartbeatStore = store;
+    const tick = (): void => {
+      // ABS06-T05: rastreia a escrita em voo para close() aguardá-la —
+      // sem isso, um tick disparado junto ao quit() rejeita "Connection is
+      // closed" no meio do encerramento.
+      this.heartbeatWrite = this.writeHeartbeat(store);
+      void this.heartbeatWrite.catch(() => undefined);
+    };
+    tick();
+    this.heartbeatTimer = setInterval(tick, intervalMs);
+    return () => this.stopHeartbeat();
+  }
+
+  stopHeartbeat(): void {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = undefined;
+  }
+
   async close(): Promise<void> {
-    await this.worker?.close();
+    this.stopHeartbeat();
+    // ABS06-T05: aguarda a escrita de heartbeat em voo antes de fechar as
+    // conexões — evita "Connection is closed" no encerramento.
+    await this.heartbeatWrite?.catch(() => undefined);
+    // ABS06-T06: aguardar o worker ficar pronto antes de fechar. Fechar
+    // durante a conexão inicial deixa o comando bloqueante do BullMQ
+    // pendente sem catch (BullMQ 5.58) e vira unhandled rejection
+    // "Connection is closed" — reproduzido em ~20-40% das execuções do
+    // teste de heartbeat quando o close() vinha <200 ms após startWorkers.
+    // O timeout evita travar o close() se o Redis estiver fora do ar.
+    if (this.worker) {
+      // O .catch é anexado ANTES do race: se o timeout vencer primeiro, a
+      // rejeição tardia do waitUntilReady não vira unhandled rejection.
+      const ready = this.worker.waitUntilReady().then(() => undefined).catch(() => undefined);
+      await Promise.race([ready, new Promise<void>((resolve) => setTimeout(resolve, 2000))]);
+      await this.worker.close();
+    }
     await this.queue.close();
     await this.dlq.close();
     await this.redis.quit().catch(() => undefined);

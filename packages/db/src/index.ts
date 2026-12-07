@@ -3,3 +3,8 @@ export * from "./pglite-server";
 export * from "./store";
 export * from "./scout-store";
 export * from "./onda12-stores";
+export * from "./channels-store";
+export * from "./embedding-cache";
+export * from "./opportunity-memory-store";
+export * from "./cadence-lgpd-stores";
+export * from "./workspace-config-store";

@@ -120,6 +120,8 @@ export interface PromoteCompanyInput {
   justification: string;
   correlationId: string;
   ownerId?: string;
+  /** ABS03: vínculo com o lead de origem (onboarding voluntário / LGPD). */
+  leadId?: string;
 }
 
 export interface PromoteCompanyResult {
@@ -210,6 +212,7 @@ export class MemoryOpportunityStore implements OpportunityStorePort {
         lastActivityAt: now,
         icpVersion: 1,
         ...(input.ownerId !== undefined ? { ownerId: input.ownerId } : {}),
+        ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
         createdAt: now,
         updatedAt: now,
       };

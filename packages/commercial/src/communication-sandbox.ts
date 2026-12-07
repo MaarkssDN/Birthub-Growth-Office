@@ -10,12 +10,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type {
-  Channel,
-  CommercialDraft,
-  CommunicationDispatch,
-  CommunicationDispatchStatus,
-} from "@bgo/contracts";
+import type { Channel, CommunicationDispatch, CommunicationDispatchStatus } from "@bgo/contracts";
 
 export type SandboxSimulationScenario =
   | "success"

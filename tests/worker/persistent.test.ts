@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { RedisMemoryServer } from "redis-memory-server";
 import { startPglite, stopPglite, databaseUrlFor, PrismaStore, disconnectPrisma } from "@bgo/db";
 import { createWorker, PersistentQueue, type StorePort } from "@bgo/worker";
+import { envelopeJobIdentity } from "@bgo/commercial";
 
 let redis: RedisMemoryServer;
 let redisUrl: string;
@@ -55,7 +56,11 @@ describe("worker persistente (G31/G32)", () => {
     expect(backend).toBe("bullmq");
     expect((q1 as PersistentQueue).name).toBe("bgo-jobs");
 
-    await (q1 as PersistentQueue).enqueue("demo-flow", { correlationId: cid }, { idempotencyKey: `job-${cid}` });
+    // ABS05-T05: jobs de missão exigem envelope __identity (origem = teste,
+    // workspace do store); sem ele o worker rejeita antes de executar.
+    const wsId = (store as unknown as { workspace: { id: string } }).workspace.id;
+    const ident = (cid: string) => ({ userId: "user:test-worker", workspaceId: wsId, correlationId: cid });
+    await (q1 as PersistentQueue).enqueue("demo-flow", envelopeJobIdentity({ correlationId: cid }, ident(cid)), { idempotencyKey: `job-${cid}` });
 
     const done = await waitFor(async () => {
       const missions = await store.listMissions();
@@ -69,7 +74,7 @@ describe("worker persistente (G31/G32)", () => {
     expect(events.length).toBeGreaterThan(5);
 
     // idempotência de domínio: re-enfileirar mesmo correlationId não duplica missão
-    await (q1 as PersistentQueue).enqueue("demo-flow", { correlationId: cid }, { idempotencyKey: `job2-${cid}` });
+    await (q1 as PersistentQueue).enqueue("demo-flow", envelopeJobIdentity({ correlationId: cid }, ident(cid)), { idempotencyKey: `job2-${cid}` });
     await sleep(1500);
     const missions = await store.listMissions();
     expect(missions.filter((m) => m.correlationId === cid).length).toBe(1);
@@ -78,7 +83,7 @@ describe("worker persistente (G31/G32)", () => {
     await q1.close();
     const cid2 = `e2e-worker2-${Date.now()}`;
     const { queue: q2 } = await createWorker(store as StorePort, { redisUrl });
-    await (q2 as PersistentQueue).enqueue("demo-flow", { correlationId: cid2 }, { idempotencyKey: `job-${cid2}` });
+    await (q2 as PersistentQueue).enqueue("demo-flow", envelopeJobIdentity({ correlationId: cid2 }, ident(cid2)), { idempotencyKey: `job-${cid2}` });
     const done2 = await waitFor(async () => {
       const ms = await store.listMissions();
       return ms.some((m) => m.correlationId === cid2);

@@ -1,48 +1,54 @@
 import { useState, useEffect } from "react";
-import { api } from "./api";
+import {
+  api,
+  type AgentTaskResult,
+  type AiProviderTestResult,
+  type MeridianDiagnosisResult,
+} from "./api";
+import type { AiInferenceLog, AiProviderInfo, AiProviderRegistry } from "@bgo/contracts";
+import { PROVIDER_VISUAL_STATE, providerVisualStateForStatus, type ProviderVisualState } from "@bgo/ui";
 
-export interface ProviderItem {
-  id: string;
-  name: string;
-  type: string;
-  status: string;
-  isLocal: boolean;
-  costTier: string;
-  model: string;
-  availableModels: string[];
-  priority: number;
-  privacyTier: string;
-  hardwareInfo?: {
-    cpu: string;
-    ramGb: number;
-    gpu: string;
+/** Alias local: o mapeamento canônico vive em @bgo/ui (testado em unidade). */
+export const providerVisualState = providerVisualStateForStatus;
+
+/** Resumo de handoff do provedor — só fatos vindos de /api/ai/providers + teste local. */
+export function providerHandoff(p: ProviderItem, visual: ProviderVisualState, verifiedAt: string | null): Record<string, unknown> {
+  return {
+    providerId: p.id,
+    name: p.name,
+    type: p.type,
+    visualState: visual,
+    visualLabel: PROVIDER_VISUAL_STATE[visual].label,
+    status: p.status,
+    isLocal: p.isLocal,
+    costTier: p.costTier,
+    model: p.model,
+    availableModels: p.availableModels,
+    priority: p.priority,
+    privacyTier: p.privacyTier,
+    capabilitiesVerified: verifiedAt !== null,
+    capabilitiesVerifiedAt: verifiedAt,
+    note: "Capacidades só são 'verificadas' após um teste de conexão com sucesso nesta sessão; caso contrário, 'não verificadas'.",
   };
 }
 
-export interface RegistryResponse {
-  activeProviderId: string;
-  providers: ProviderItem[];
-  hardware: {
-    cpu: string;
-    ramGb: number;
-    gpu: string;
-  };
-  routerPolicy: {
-    maxExternalCostBrl: number;
-    preferLocal: boolean;
-    enforcePrivacySanitization: boolean;
-    allowPaidTier: boolean;
-  };
-  updatedAt: string;
-}
+/**
+ * ABS07-T05: os tipos locais eram aproximações mais estreitas que o
+ * contrato (hardwareInfo sem campos opcionais) e divergiam de
+ * GET /api/ai/providers. Usar os tipos canônicos de @bgo/contracts.
+ */
+export type ProviderItem = AiProviderInfo;
+export type RegistryResponse = AiProviderRegistry;
 
 export function AiProvidersView() {
   const [registry, setRegistry] = useState<RegistryResponse | null>(null);
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<AiInferenceLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<any | null>(null);
+  const [testResult, setTestResult] = useState<({ providerId: string } & AiProviderTestResult) | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // NEXUS N09-T07: capacidades só contam como verificadas após teste com sucesso nesta sessão.
+  const [verifiedAt, setVerifiedAt] = useState<Record<string, string>>({});
 
   // Estado do sandbox de diagnóstico
   const [diagLeadName, setDiagLeadName] = useState("Logística Express Brasil S.A.");
@@ -50,7 +56,7 @@ export function AiProvidersView() {
   const [diagInterest, setDiagInterest] = useState("Otimização de rotas e esteira de automação comercial");
   const [diagProvider, setDiagProvider] = useState<string>("");
   const [runningDiag, setRunningDiag] = useState(false);
-  const [diagResult, setDiagResult] = useState<any | null>(null);
+  const [diagResult, setDiagResult] = useState<MeridianDiagnosisResult | null>(null);
 
   // Sandbox de tarefas dos demais agentes (Onda 15)
   const AGENT_TASKS = [
@@ -63,7 +69,7 @@ export function AiProvidersView() {
   const [taskAgent, setTaskAgent] = useState<string>("scout");
   const [taskInput, setTaskInput] = useState<string>(AGENT_TASKS[0].defaultInput);
   const [runningTask, setRunningTask] = useState(false);
-  const [taskResult, setTaskResult] = useState<any | null>(null);
+  const [taskResult, setTaskResult] = useState<AgentTaskResult | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
 
   const handleAgentTask = async () => {
@@ -75,8 +81,8 @@ export function AiProvidersView() {
       const res = await api.agentTask({ agentId: taskAgent, input });
       setTaskResult(res);
       await loadData();
-    } catch (e: any) {
-      setTaskError(e?.message ?? "falha na tarefa");
+    } catch (e: unknown) {
+      setTaskError(e instanceof Error ? e.message : "falha na tarefa");
     } finally {
       setRunningTask(false);
     }
@@ -90,8 +96,8 @@ export function AiProvidersView() {
       ]);
       setRegistry(reg);
       setHistory(hist?.history ?? []);
-    } catch (e: any) {
-      setFeedback(`Erro ao carregar provedores: ${e.message}`);
+    } catch (e: unknown) {
+      setFeedback(`Erro ao carregar provedores: ${e instanceof Error ? e.message : "erro desconhecido"}`);
     } finally {
       setLoading(false);
     }
@@ -110,17 +116,43 @@ export function AiProvidersView() {
     try {
       const res = await api.testAiProvider(id);
       setTestResult({ providerId: id, ...res });
+      // NEXUS N09-T07: só um teste com sucesso marca capacidades como verificadas.
+      if (res.ok) setVerifiedAt((prev) => ({ ...prev, [id]: new Date().toISOString() }));
       await loadData();
-    } catch (e: any) {
+    } catch (e: unknown) {
       setTestResult({
         providerId: id,
         ok: false,
         status: "error",
-        error: e.message,
+        error: e instanceof Error ? e.message : "erro desconhecido",
       });
     } finally {
       setTestingId(null);
     }
+  };
+
+  // NEXUS N09-T07: handoff do provedor — copiar (clipboard) ou baixar (.json).
+  const copyHandoff = async (p: ProviderItem) => {
+    const visual = providerVisualState(p.status, p.id);
+    const text = JSON.stringify(providerHandoff(p, visual, verifiedAt[p.id] ?? null), null, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      setFeedback(`Handoff de ${p.id} copiado para a área de transferência.`);
+    } catch {
+      setFeedback(`Não foi possível copiar automaticamente — use "Baixar handoff" para salvar o JSON de ${p.id}.`);
+    }
+  };
+  const downloadHandoff = (p: ProviderItem) => {
+    const visual = providerVisualState(p.status, p.id);
+    const text = JSON.stringify(providerHandoff(p, visual, verifiedAt[p.id] ?? null), null, 2);
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `bgo-handoff-provider-${p.id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setFeedback(`Handoff de ${p.id} baixado como bgo-handoff-provider-${p.id}.json.`);
   };
 
   const handleMovePriority = async (index: number, direction: "up" | "down") => {
@@ -140,8 +172,8 @@ export function AiProvidersView() {
       const updated = await api.updateAiPriority(list);
       setRegistry(updated);
       setFeedback("Prioridade de provedores atualizada com sucesso.");
-    } catch (e: any) {
-      setFeedback(`Erro ao atualizar prioridade: ${e.message}`);
+    } catch (e: unknown) {
+      setFeedback(`Erro ao atualizar prioridade: ${e instanceof Error ? e.message : "erro desconhecido"}`);
     } finally {
       setLoading(false);
     }
@@ -164,8 +196,8 @@ export function AiProvidersView() {
       });
       setDiagResult(res);
       await loadData();
-    } catch (e: any) {
-      setFeedback(`Erro no diagnóstico: ${e.message}`);
+    } catch (e: unknown) {
+      setFeedback(`Erro no diagnóstico: ${e instanceof Error ? e.message : "erro desconhecido"}`);
     } finally {
       setRunningDiag(false);
     }
@@ -253,6 +285,8 @@ export function AiProvidersView() {
                 <th style={{ padding: "0.6rem 0.5rem" }}>Provedor</th>
                 <th style={{ padding: "0.6rem 0.5rem" }}>Tipo</th>
                 <th style={{ padding: "0.6rem 0.5rem" }}>Status</th>
+                <th style={{ padding: "0.6rem 0.5rem" }}>Estado visual</th>
+                <th style={{ padding: "0.6rem 0.5rem" }}>Capacidades</th>
                 <th style={{ padding: "0.6rem 0.5rem" }}>Modelo Principal</th>
                 <th style={{ padding: "0.6rem 0.5rem" }}>Tarifa Externa</th>
                 <th style={{ padding: "0.6rem 0.5rem" }}>Privacidade</th>
@@ -293,6 +327,31 @@ export function AiProvidersView() {
                     </span>
                   </td>
                   <td style={{ padding: "0.6rem 0.5rem" }}>{getStatusBadge(p.status)}</td>
+                  {/* NEXUS N09-T07: estado visual honesto (@bgo/ui) — xAI aparece como bloqueado. */}
+                  <td style={{ padding: "0.6rem 0.5rem" }}>
+                    {(() => {
+                      const v = providerVisualState(p.status, p.id);
+                      const meta = PROVIDER_VISUAL_STATE[v];
+                      return (
+                        <span className={`badge ${meta.tone}`} data-testid={`provider-visual-${p.id}`}>
+                          {meta.icon} {meta.label}
+                        </span>
+                      );
+                    })()}
+                  </td>
+                  {/* NEXUS N09-T07: capacidades NÃO verificadas até um teste com sucesso nesta sessão. */}
+                  <td style={{ padding: "0.6rem 0.5rem", fontSize: "0.8rem", color: "#94a3b8" }}>
+                    <div>{p.availableModels.length} modelo(s) listado(s)</div>
+                    {verifiedAt[p.id] ? (
+                      <span className="badge green" data-testid={`provider-verified-${p.id}`}>
+                        verificadas {new Date(verifiedAt[p.id] as string).toLocaleTimeString("pt-BR")}
+                      </span>
+                    ) : (
+                      <span className="badge gold" data-testid={`provider-unverified-${p.id}`}>
+                        não verificadas
+                      </span>
+                    )}
+                  </td>
                   <td style={{ padding: "0.6rem 0.5rem", fontFamily: "monospace", fontSize: "0.82rem" }}>
                     {p.model}
                   </td>
@@ -309,14 +368,32 @@ export function AiProvidersView() {
                       : "Transmissão Bloqueada"}
                   </td>
                   <td style={{ padding: "0.6rem 0.5rem", textAlign: "right" }}>
-                    <button
-                      className="btn secondary"
-                      style={{ padding: "0.25rem 0.6rem", fontSize: "0.8rem" }}
-                      disabled={testingId === p.id}
-                      onClick={() => handleTestProvider(p.id)}
-                    >
-                      {testingId === p.id ? "Testando..." : "Testar Conexão"}
-                    </button>
+                    <div style={{ display: "flex", gap: "0.4rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
+                      <button
+                        className="btn secondary"
+                        style={{ padding: "0.25rem 0.6rem", fontSize: "0.8rem" }}
+                        disabled={testingId === p.id}
+                        onClick={() => handleTestProvider(p.id)}
+                      >
+                        {testingId === p.id ? "Testando..." : "Testar Conexão"}
+                      </button>
+                      <button
+                        className="btn secondary"
+                        style={{ padding: "0.25rem 0.6rem", fontSize: "0.8rem" }}
+                        onClick={() => copyHandoff(p)}
+                        title="Copiar handoff JSON do provedor"
+                      >
+                        Copiar handoff
+                      </button>
+                      <button
+                        className="btn secondary"
+                        style={{ padding: "0.25rem 0.6rem", fontSize: "0.8rem" }}
+                        onClick={() => downloadHandoff(p)}
+                        title="Baixar handoff JSON do provedor"
+                      >
+                        Baixar handoff
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -361,10 +438,11 @@ export function AiProvidersView() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
+            <label htmlFor="diag-lead-name" style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
               Nome do Lead / Empresa Alvo
             </label>
             <input
+              id="diag-lead-name"
               type="text"
               className="input"
               style={{ width: "100%" }}
@@ -374,10 +452,11 @@ export function AiProvidersView() {
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
+            <label htmlFor="diag-company" style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
               Empresa / Razão Social
             </label>
             <input
+              id="diag-company"
               type="text"
               className="input"
               style={{ width: "100%" }}
@@ -387,10 +466,11 @@ export function AiProvidersView() {
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
+            <label htmlFor="diag-provider" style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
               Provedor de IA
             </label>
             <select
+              id="diag-provider"
               className="input"
               style={{ width: "100%" }}
               value={diagProvider}
@@ -407,10 +487,11 @@ export function AiProvidersView() {
         </div>
 
         <div style={{ marginTop: "1rem" }}>
-          <label style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
+          <label htmlFor="diag-interest" style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
             Sinais de Interesse / Contexto do Negócio
           </label>
           <textarea
+            id="diag-interest"
             className="input"
             rows={2}
             style={{ width: "100%" }}
@@ -493,8 +574,9 @@ export function AiProvidersView() {
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>Agente</label>
+            <label htmlFor="task-agent" style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>Agente</label>
             <select
+              id="task-agent"
               className="input"
               style={{ width: "100%" }}
               value={taskAgent}
@@ -512,10 +594,11 @@ export function AiProvidersView() {
           </div>
         </div>
         <div style={{ marginTop: "1rem" }}>
-          <label style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
+          <label htmlFor="task-input" style={{ display: "block", fontSize: "0.82rem", color: "#94a3b8", marginBottom: "0.25rem" }}>
             Input (JSON — PII é removida automaticamente antes do modelo)
           </label>
           <textarea
+            id="task-input"
             className="input"
             rows={4}
             style={{ width: "100%", fontFamily: "monospace" }}
@@ -584,7 +667,7 @@ export function AiProvidersView() {
                 </tr>
               </thead>
               <tbody>
-                {history.slice(0, 15).map((log: any) => (
+                {history.slice(0, 15).map((log: AiInferenceLog) => (
                   <tr key={log.id} style={{ borderBottom: "1px solid #1e293b" }}>
                     <td style={{ padding: "0.5rem", color: "#94a3b8" }}>
                       {new Date(log.timestamp).toLocaleTimeString()}

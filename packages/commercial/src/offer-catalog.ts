@@ -238,7 +238,7 @@ export class MemoryOfferCatalogStore implements OfferCatalogStorePort {
     return item;
   }
 
-  async rejectItem(id: string, rejectedBy: string, reason: string): Promise<CommercialOfferItem | null> {
+  async rejectItem(id: string, _rejectedBy: string, _reason: string): Promise<CommercialOfferItem | null> {
     const item = await this.getItem(id);
     if (!item) return null;
     item.status = "rejected";

@@ -22,6 +22,7 @@ model Workspace {
   missions  Mission[]
   events    EventOutbox[]
   audits    AuditEvent[]
+  config    WorkspaceConfig?
 }
 
 model User {
@@ -535,4 +536,162 @@ model CommercialOfferItem {
   updatedAt   DateTime @updatedAt
 
   @@index([workspaceId, category, status])
+}
+
+// ABS02 (Ondas 17/28): cache de embeddings locais + memória comercial.
+// Tabela própria (ADR-001): pgvector existe no PG real mas exige superuser
+// p/ CREATE EXTENSION e não existe no PGlite (banco padrão do projeto).
+model EmbeddingCache {
+  key       String   @id
+  model     String
+  vector    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([model, updatedAt])
+}
+
+model OpportunityMemory {
+  opportunityId String   @id
+  workspaceId   String
+  summary       String   @default("")
+  interactions  Json
+  version       Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([workspaceId, updatedAt])
+}
+
+// ABS03 (Ondas 19/20): cadência comercial supervisionada + LGPD operacional.
+// Timeline e auditoria são append-only por desenho: nenhum endpoint de
+// update/delete existe para TimelineEvent/AuditEvent; a exclusão LGPD
+// anonimiza o titular e redige PII, sem apagar o registro de auditoria.
+model Cadence {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  opportunityId String   @unique
+  leadId        String?
+  state         String   @default("pending") // pending|drafted|approved|scheduled|suppressed|completed
+  windowPolicy  Json
+  nextFollowUpAt DateTime?
+  jobId         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([workspaceId, state])
+}
+
+model TimelineEvent {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  opportunityId String?
+  leadId        String?
+  kind          String // imported|contacted|responded|opt-out|draft_created|draft_approved|followup_scheduled|followup_due|followup_blocked|export|correction|deletion|consent_granted|consent_revoked|purge
+  actor         String
+  details       Json?
+  correlationId String
+  occurredAt    DateTime @default(now())
+
+  @@index([leadId, occurredAt])
+  @@index([opportunityId, occurredAt])
+}
+
+model ConsentRecord {
+  id         String   @id @default(cuid())
+  workspaceId String
+  leadId     String
+  channel    String // email|whatsapp|phone
+  granted    Boolean
+  provenance Json // {source, actor, legalBasis, at}
+  seq        Int      @default(autoincrement()) // ordem de inserção — desempata createdAt
+  createdAt  DateTime @default(now())
+
+  @@index([leadId, channel, createdAt])
+}
+
+model RetentionPolicy {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  dataType      String // lead|opportunity-memory|embedding|timeline|consent
+  retentionDays Int? // null = retenção legal (nunca purgado automaticamente)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([workspaceId, dataType])
+}
+
+model PurgeRecord {
+  id          String   @id @default(cuid())
+  workspaceId String
+  dataType    String
+  subjectRef  String?
+  purgedCount Int
+  actor       String
+  reason      String
+  occurredAt  DateTime @default(now())
+
+  @@index([workspaceId, occurredAt])
+}
+
+// ---------- ABS04 (Onda 22): config por workspace ----------
+model WorkspaceConfig {
+  workspaceId      String    @id
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  icpProfileId     String?
+  tariffsVersion   String?
+  allowedProviders Json      @default("[]")
+  budgets          Json      @default("{}")
+  updatedBy        String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+// ---------- ABS07-T06(c): canais supervisionados persistidos ----------
+// Dry-runs, aprovações de mensagem e supressões globais dos canais
+// supervisionados (packages/commercial/src/channels.ts) passam a viver no
+// Postgres: antes, API e worker tinham cada um seu MemoryChannelsStore e
+// nada sobrevivia a um restart — nem era visível entre os processos.
+model ChannelDryRun {
+  id            String   @id
+  workspaceId   String
+  channel       String // email | whatsapp
+  recipient     String
+  payload       Json // EmailPayload | WhatsappPayload (completo)
+  sent          Boolean  @default(false) // prova negativa: sempre false
+  transport     String   @default("none")
+  mode          String   @default("dry-run")
+  approvalId    String?
+  correlationId String
+  status        String // dry_run_recorded | blocked_*
+  blockedReason String?
+  createdAt     DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model ChannelMessageApproval {
+  id              String    @id
+  workspaceId     String
+  channel         String // email | whatsapp
+  recipient       String
+  preview         String
+  subject         String?
+  templateKey     String
+  templateVersion Int
+  claimKeys       String[]
+  status          String    @default("pending") // pending | approved | rejected
+  requestedBy     String
+  decidedBy       String?
+  decisionReason  String?
+  createdAt       DateTime  @default(now())
+  decidedAt       DateTime?
+
+  @@index([workspaceId, status])
+}
+
+model ChannelSuppression {
+  id        String   @id @default(cuid())
+  recipient String   @unique // normalizado: trim().toLowerCase()
+  createdAt DateTime @default(now())
 }

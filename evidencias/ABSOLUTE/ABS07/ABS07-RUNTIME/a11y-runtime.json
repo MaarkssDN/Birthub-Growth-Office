@@ -1,0 +1,229 @@
+{
+  "total": 37,
+  "passed": 37,
+  "failed": 0,
+  "results": [
+    {
+      "name": "T02 CaptureModal: foco inicial no botão fechar",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 CaptureModal: foco inicial no botão fechar"
+    },
+    {
+      "name": "T02 CaptureModal: Tab preso no diálogo (40 Tabs)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 CaptureModal: Tab preso no diálogo (40 Tabs)"
+    },
+    {
+      "name": "T02 CaptureModal: Shift+Tab no primeiro volta ao último",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 CaptureModal: Shift+Tab no primeiro volta ao último"
+    },
+    {
+      "name": "T02 CaptureModal: Escape fecha",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 CaptureModal: Escape fecha"
+    },
+    {
+      "name": "T02 CaptureModal: foco devolvido a quem abriu",
+      "passed": true,
+      "detail": "activeElement=btn cta-modal-btn small",
+      "line": "PASS | T02 CaptureModal: foco devolvido a quem abriu — activeElement=btn cta-modal-btn small"
+    },
+    {
+      "name": "T02 rota: foco vai para <main> ao trocar de aba",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 rota: foco vai para <main> ao trocar de aba"
+    },
+    {
+      "name": "T01 runtime aba scout: 0 controles sem nome",
+      "passed": true,
+      "detail": "6 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime aba scout: 0 controles sem nome — 6 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T01 runtime aba icp: 0 controles sem nome",
+      "passed": true,
+      "detail": "1 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime aba icp: 0 controles sem nome — 1 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T01 runtime aba offers: 0 controles sem nome",
+      "passed": true,
+      "detail": "1 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime aba offers: 0 controles sem nome — 1 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T01 runtime aba dossier: 0 controles sem nome",
+      "passed": true,
+      "detail": "1 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime aba dossier: 0 controles sem nome — 1 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T01 runtime aba ai_providers: 0 controles sem nome",
+      "passed": true,
+      "detail": "6 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime aba ai_providers: 0 controles sem nome — 6 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T01 runtime modal Novo Perfil ICP: 0 controles sem nome",
+      "passed": true,
+      "detail": "7 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime modal Novo Perfil ICP: 0 controles sem nome — 7 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T02 modal Novo Perfil ICP: Tab preso no diálogo (30 Tabs)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 modal Novo Perfil ICP: Tab preso no diálogo (30 Tabs)"
+    },
+    {
+      "name": "T02 modal Novo Perfil ICP: Escape fecha",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 modal Novo Perfil ICP: Escape fecha"
+    },
+    {
+      "name": "T02 modal Novo Perfil ICP: foco devolvido a quem abriu",
+      "passed": true,
+      "detail": "activeElement=\"+ Novo Perfil ICP\" esperado conter \"Novo Perfil ICP\"",
+      "line": "PASS | T02 modal Novo Perfil ICP: foco devolvido a quem abriu — activeElement=\"+ Novo Perfil ICP\" esperado conter \"Novo Perfil ICP\""
+    },
+    {
+      "name": "T01 runtime modal Comparar Versões: 0 controles sem nome",
+      "passed": true,
+      "detail": "3 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime modal Comparar Versões: 0 controles sem nome — 3 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T02 modal Comparar Versões: Tab preso no diálogo (30 Tabs)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 modal Comparar Versões: Tab preso no diálogo (30 Tabs)"
+    },
+    {
+      "name": "T02 modal Comparar Versões: Escape fecha",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 modal Comparar Versões: Escape fecha"
+    },
+    {
+      "name": "T02 modal Comparar Versões: foco devolvido a quem abriu",
+      "passed": true,
+      "detail": "activeElement=\"Comparar Versões\" esperado conter \"Comparar Versões\"",
+      "line": "PASS | T02 modal Comparar Versões: foco devolvido a quem abriu — activeElement=\"Comparar Versões\" esperado conter \"Comparar Versões\""
+    },
+    {
+      "name": "T01 runtime modal Nova Alegação: 0 controles sem nome",
+      "passed": true,
+      "detail": "5 visíveis, 0 sem nome",
+      "line": "PASS | T01 runtime modal Nova Alegação: 0 controles sem nome — 5 visíveis, 0 sem nome"
+    },
+    {
+      "name": "T02 modal Nova Alegação: Tab preso no diálogo (30 Tabs)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 modal Nova Alegação: Tab preso no diálogo (30 Tabs)"
+    },
+    {
+      "name": "T02 modal Nova Alegação: Escape fecha",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T02 modal Nova Alegação: Escape fecha"
+    },
+    {
+      "name": "T01 runtime TOTAL: 0 controles sem nome",
+      "passed": true,
+      "detail": "30 controles visíveis verificados, 0 sem nome",
+      "line": "PASS | T01 runtime TOTAL: 0 controles sem nome — 30 controles visíveis verificados, 0 sem nome"
+    },
+    {
+      "name": "T03 390px: botão hambúrguer visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 390px: botão hambúrguer visível"
+    },
+    {
+      "name": "T03 390px: nav colapsado por padrão",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 390px: nav colapsado por padrão"
+    },
+    {
+      "name": "T03 390px: hambúrguer abre o menu (aria-expanded=true)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 390px: hambúrguer abre o menu (aria-expanded=true)"
+    },
+    {
+      "name": "T03 390px: Escape fecha o menu",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 390px: Escape fecha o menu"
+    },
+    {
+      "name": "T03 390px aba Scout: sem overflow horizontal",
+      "passed": true,
+      "detail": "scrollWidth=390 innerWidth=390",
+      "line": "PASS | T03 390px aba Scout: sem overflow horizontal — scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "T03 390px aba ICP Dinâmico: sem overflow horizontal",
+      "passed": true,
+      "detail": "scrollWidth=390 innerWidth=390",
+      "line": "PASS | T03 390px aba ICP Dinâmico: sem overflow horizontal — scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "T03 390px: foco visível no botão do menu",
+      "passed": true,
+      "detail": "outline=solid 2px rgb(67, 211, 253)",
+      "line": "PASS | T03 390px: foco visível no botão do menu — outline=solid 2px rgb(67, 211, 253)"
+    },
+    {
+      "name": "T03 320px: botão hambúrguer visível",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 320px: botão hambúrguer visível"
+    },
+    {
+      "name": "T03 320px: nav colapsado por padrão",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 320px: nav colapsado por padrão"
+    },
+    {
+      "name": "T03 320px: hambúrguer abre o menu (aria-expanded=true)",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 320px: hambúrguer abre o menu (aria-expanded=true)"
+    },
+    {
+      "name": "T03 320px: Escape fecha o menu",
+      "passed": true,
+      "detail": "",
+      "line": "PASS | T03 320px: Escape fecha o menu"
+    },
+    {
+      "name": "T03 320px aba Scout: sem overflow horizontal",
+      "passed": true,
+      "detail": "scrollWidth=320 innerWidth=320",
+      "line": "PASS | T03 320px aba Scout: sem overflow horizontal — scrollWidth=320 innerWidth=320"
+    },
+    {
+      "name": "T03 320px aba ICP Dinâmico: sem overflow horizontal",
+      "passed": true,
+      "detail": "scrollWidth=320 innerWidth=320",
+      "line": "PASS | T03 320px aba ICP Dinâmico: sem overflow horizontal — scrollWidth=320 innerWidth=320"
+    },
+    {
+      "name": "T03 320px: foco visível no botão do menu",
+      "passed": true,
+      "detail": "outline=solid 2px rgb(67, 211, 253)",
+      "line": "PASS | T03 320px: foco visível no botão do menu — outline=solid 2px rgb(67, 211, 253)"
+    }
+  ]
+}

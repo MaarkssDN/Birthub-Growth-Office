@@ -1,0 +1,186 @@
+{
+  "arvore": "~/workspace/Birthub-Growth-Office-ABSOLUTE-work/Birthub-Growth-Office/",
+  "historico": [
+    {
+      "dono": "ABS01-coordenador",
+      "escopo": "preflight, re-verificacao 128, reconciliacao feat/onda-16, gates baseline, audit, infra PG/Redis, coordenacao, checkpoint",
+      "fim": "2026-12-06",
+      "inicio": "2026-12-06",
+      "onda": "ABS01"
+    },
+    {
+      "dono": "ABS02-coordenador",
+      "escopo": "onda 16 (agentTask em steps, prompts versionados, MissionResult, E2E), onda 17 (embeddings locais, benchmark+router), onda 28 (memoria comercial, avaliacao de qualidade, A/B)",
+      "fim": null,
+      "inicio": "2026-12-06",
+      "onda": "ABS02"
+    },
+    {
+      "onda": "ABS03",
+      "dono": "ABS03-coordenador",
+      "inicio": "2026-12-06",
+      "fim": "2026-12-06",
+      "escopo": "ondas 19 (cadencia: agendador BullMQ, estados, supressao/opt-out, relatorio semanal) e 20 (LGPD: timeline, exportacao/correcao/exclusao, consentimento, retencao/purge auditado) + E2E, docs e gates"
+    },
+    {
+      "onda": "ABS04",
+      "dono": "ABS04-coordenador",
+      "inicio": "2026-12-06",
+      "fim": null,
+      "escopo": "ondas 21 (analytics: funil, cohort, tempo por estagio, exportacao executiva) e 22 (multi-workspace/RBAC: isolamento workspaceId, papeis operator/reviewer/admin/auditor, config por workspace) + UI, E2E, docs e gates"
+    },
+    {
+      "onda": "ABS04",
+      "dono": "ABS04-coordenador",
+      "inicio": "2026-12-06",
+      "fim": "2026-12-06",
+      "escopo": "ondas 21 (analytics: funil, cohort, tempo por estagio, exportacao executiva) e 22 (multi-workspace/RBAC: isolamento workspaceId, papeis operator/reviewer/admin/auditor, config por workspace) + UI, E2E, docs e gates"
+    },
+    {
+      "onda": "ABS05",
+      "dono": "ABS05-coordenador",
+      "inicio": "2026-12-06",
+      "fim": null,
+      "escopo": "ondas 23 (CNPJ aberta - spike), 24 (claims/templates), 25 (enriquecimento/verificacao), 26 (canais dry-run), rate limiting centralizado + identidade em jobs, 27 parcial (escala/observabilidade) + docs e gates + checkpoint"
+    },
+    {
+      "onda": "ABS05",
+      "dono": "ABS05-coordenador",
+      "inicio": "2026-12-06",
+      "fim": "2026-12-06",
+      "escopo": "ondas 23 (CNPJ aberta - spike), 24 (claims/templates), 25 (enriquecimento/verificacao), 26 (canais dry-run), rate limiting centralizado + identidade em jobs, 27 parcial (escala/observabilidade) + docs e gates + checkpoint"
+    },
+    {
+      "onda": "ABS06",
+      "dono": "ABS06-coordenador",
+      "inicio": "2026-12-06",
+      "fim": "2026-12-06",
+      "escopo": "homologacao Postgres 17.5/Prisma + Redis 7.4.0/BullMQ (filas dedicadas ia/outreach) + E2E com persistencia compartilhada + remediacao das 36 vulnerabilidades ABS01-T05 + cobertura + gates locais + homologacao Windows (leitura) + checkpoint"
+    },
+    {
+      "onda": "ABS07",
+      "dono": "ABS07-coordenador",
+      "inicio": "2026-12-06",
+      "fim": "2026-12-06",
+      "escopo": "acessibilidade (49 controles sem nome, trap de foco, menu mobile, responsivo), personagens 3D (rig GLB + preload + animacoes), zerar 95 warnings de lint, baseline G01-T05 re-gerada, bgo-start.sh, PrismaChannelsStore, docs e gates + checkpoint"
+    },
+    {
+      "onda": "ABS08",
+      "dono": "ABS08-coordenador",
+      "inicio": "2026-12-06",
+      "fim": "2026-12-07",
+      "escopo": "consolidacao e empacotamento final: correcao seed I-ABS07-PW + .ps1, matrizes 128/64/ondas 16-30, comparativo FINAL x ABSOLUTE, validacao de extracao limpa, empacotamento BIRTHUB-GROWTH-OFFICE-ABSOLUTE.zip, relatorio final, checkpoint"
+    }
+  ],
+  "locks": [
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS02-coordenador",
+      "estado": "liberado",
+      "onda": "ABS02"
+    },
+    {
+      "alvo": "evidencias/ABSOLUTE/",
+      "desde": "2026-12-06",
+      "dono": "ABS02-coordenador",
+      "estado": "liberado",
+      "onda": "ABS02"
+    },
+    {
+      "alvo": "docs/onda-16/RECONCILIACAO-FEAT-ONDA-16.md",
+      "desde": "2026-12-06",
+      "dono": "ABS01-coordenador",
+      "estado": "liberado",
+      "onda": "ABS01"
+    },
+    {
+      "alvo": "original (~/workspace/Birthub-Growth-Office/Birthub-Growth-Office-main/)",
+      "desde": "-",
+      "dono": "ninguem",
+      "estado": "travado-sempre-nunca-editar",
+      "onda": "-"
+    },
+    {
+      "alvo": "zip base (~/workspace/BIRTHUB-GROWTH-OFFICE-FINAL.zip)",
+      "desde": "-",
+      "dono": "ninguem",
+      "estado": "travado-sempre-nunca-editar",
+      "onda": "-"
+    },
+    {
+      "alvo": "evoluido (~/workspace/Birthub-Growth-Office/Birthub-Growth-Office-evoluido/)",
+      "desde": "-",
+      "dono": "ninguem",
+      "estado": "travado-sempre-nunca-editar",
+      "onda": "-"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS03-coordenador",
+      "estado": "liberado",
+      "onda": "ABS03"
+    },
+    {
+      "alvo": "evidencias/ABSOLUTE/",
+      "desde": "2026-12-06",
+      "dono": "ABS03-coordenador",
+      "estado": "liberado",
+      "onda": "ABS03"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS04-coordenador",
+      "estado": "ativo",
+      "onda": "ABS04"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS04-coordenador",
+      "estado": "liberado",
+      "onda": "ABS04"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS05-coordenador",
+      "estado": "ativo",
+      "onda": "ABS05"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS05-coordenador",
+      "estado": "liberado",
+      "onda": "ABS05"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS06-coordenador",
+      "estado": "liberado",
+      "onda": "ABS06"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS07-coordenador",
+      "estado": "liberado",
+      "onda": "ABS07"
+    },
+    {
+      "alvo": "arvore-inteira",
+      "desde": "2026-12-06",
+      "dono": "ABS08-coordenador",
+      "estado": "liberado",
+      "onda": "ABS08",
+      "fim": "2026-12-07"
+    }
+  ],
+  "onda_atual": "ABS08",
+  "projeto": "Birthub Growth Office — Missão ABSOLUTE",
+  "regra": "Uma única frente de edição por vez na mesma árvore. Quem detém o lock edita; os demais só leem."
+}

@@ -1,58 +1,28 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useAsync } from "./hooks";
 import { api, setAuthToken, type Approval, type AuditItem, type CatalogAgent, type EventItem, type SessionUser } from "./api";
-import { CaptureView, LoginView, CaptureModal, PublicPortalView } from "./views";
+import { PublicPortalView, CaptureModal } from "./views";
 import { CostsView, PipelineView, ScoutView } from "./scout";
 import { CommunicationView, IcpView, OfferCatalogView } from "./onda12-views";
 import { ReadinessView, ConsolidatedDossierView, PilotMetricsView } from "./onda13-views";
 import { AiProvidersView } from "./onda14-views";
+import { ThemeProvider } from "./contexts/ThemeContext";
+import { Sidebar } from "./components/layout/Sidebar";
+import { AppTopbar } from "./components/layout/AppTopbar";
+import { CommandPalette } from "./components/layout/CommandPalette";
+import type { TabId } from "./components/layout/navigation";
+import { KpiCard } from "./components/ui/KpiCard";
+import {
+  EmptyState,
+  LoadingState,
+  OperationalStateContainer,
+} from "./components/feedback/OperationalState";
+import { IconPipeline, IconRadar, IconShield, IconUsers } from "./components/icons/Icons";
 
 // Code-split: o escritório 3D (three.js) só carrega ao abrir a aba
 const OfficeView = lazy(() => import("./office/OfficeView").then((m) => ({ default: m.OfficeView })));
 
-type Tab =
-  | "capture"
-  | "dashboard"
-  | "ai_providers"
-  | "agents"
-  | "leads"
-  | "scout"
-  | "pipeline"
-  | "dossier"
-  | "readiness"
-  | "pilot_metrics"
-  | "icp"
-  | "communication"
-  | "offers"
-  | "missions"
-  | "approvals"
-  | "costs"
-  | "catalog"
-  | "timeline"
-  | "office";
-
-const PUBLIC_TABS: Tab[] = ["capture"];
-const TABS: { id: Tab; label: string }[] = [
-  { id: "capture", label: "Captação" },
-  { id: "dashboard", label: "Dashboard" },
-  { id: "ai_providers", label: "Provedores IA" },
-  { id: "dossier", label: "Ficha Consolidada" },
-  { id: "readiness", label: "Prontidão Comercial" },
-  { id: "pilot_metrics", label: "Métricas Piloto" },
-  { id: "scout", label: "Scout" },
-  { id: "pipeline", label: "Pipeline" },
-  { id: "icp", label: "ICP Dinâmico" },
-  { id: "communication", label: "Comunicação" },
-  { id: "offers", label: "Oferta Comercial" },
-  { id: "agents", label: "Agentes (6)" },
-  { id: "leads", label: "Leads" },
-  { id: "missions", label: "Missões" },
-  { id: "approvals", label: "Aprovações" },
-  { id: "costs", label: "Custos IA" },
-  { id: "catalog", label: "Catálogo 29" },
-  { id: "timeline", label: "Timeline" },
-  { id: "office", label: "Escritório" },
-];
+type Tab = TabId;
 
 const STATE_LABEL: Record<string, string> = {
   idle: "ocioso",
@@ -103,7 +73,7 @@ function Badge({ status }: { status: string }) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="card" style={{ marginBottom: 16 }}>
+    <section className="card bh-platform-card" style={{ marginBottom: 16 }}>
       <h2>{title}</h2>
       {children}
     </section>
@@ -117,24 +87,41 @@ function Dashboard({ onRunDemo, running }: { onRunDemo: () => void; running: boo
   const leads = useAsync(() => api.leads());
   const status = useAsync(() => api.demoStatus());
 
-  const cards = [
-    { label: "Empresas Scout", value: status.data?.companies ?? "—" },
-    { label: "Oportunidades Pipeline", value: status.data?.opportunities ?? "—" },
-    { label: "Aprovações pendentes", value: approvals.data?.length ?? "—" },
-    { label: "Leads / Missões", value: `${leads.data?.length ?? 0} / ${missions.data?.length ?? 0}` },
-  ];
-
   return (
     <div>
       <div className="grid cols-4" style={{ marginBottom: 16 }}>
-        {cards.map((c) => (
-          <div className="card" key={c.label}>
-            <div className="muted" style={{ fontSize: 12 }}>
-              {c.label}
-            </div>
-            <div style={{ fontSize: 28, fontWeight: 700, color: "var(--cyan)" }}>{c.value}</div>
-          </div>
-        ))}
+        <KpiCard
+          label="Empresas Scout"
+          value={status.data?.companies}
+          isEmpty={!status.data}
+          meta="Base sintética local"
+          accent="cyan"
+          icon={<IconRadar size={16} />}
+        />
+        <KpiCard
+          label="Oportunidades Pipeline"
+          value={status.data?.opportunities}
+          isEmpty={!status.data}
+          meta="Estágios comerciais"
+          accent="pink"
+          icon={<IconPipeline size={16} />}
+        />
+        <KpiCard
+          label="Aprovações pendentes"
+          value={approvals.data?.length}
+          isEmpty={!approvals.data}
+          meta="Supervisão humana L0–L3"
+          accent="gold"
+          icon={<IconShield size={16} />}
+        />
+        <KpiCard
+          label="Leads / Missões"
+          value={leads.data || missions.data ? `${leads.data?.length ?? 0} / ${missions.data?.length ?? 0}` : undefined}
+          isEmpty={!leads.data && !missions.data}
+          meta="Orquestração ativa"
+          accent="iris"
+          icon={<IconUsers size={16} />}
+        />
       </div>
       <Section title="Fluxo demonstrativo (SIMULAÇÃO)">
         <p className="muted">
@@ -142,72 +129,96 @@ function Dashboard({ onRunDemo, running }: { onRunDemo: () => void; running: boo
           distribuição Relay → dossiê Scout → qualificação → rascunho Beacon → lembrete Pledge →
           aprovação humana pendente. <strong>Nenhum envio externo é realizado.</strong>
         </p>
-        <button className="btn" onClick={onRunDemo} disabled={running}>
+        <button className="btn cta-neon" onClick={onRunDemo} disabled={running}>
           {running ? "Executando…" : "▶ Rodar fluxo demo"}
         </button>
         {status.data && (
           <p className="muted" style={{ marginTop: 12 }}>
-            Estado: {status.data.companies ?? 0} empresas · {status.data.opportunities ?? 0} oportunidades ·{" "}
-            {status.data.leads} leads · {status.data.missions} missões ·{" "}
-            {status.data.pendingApprovals} aprovações pendentes · modo{" "}
+            Estado: <span className="mono">{status.data.companies ?? 0}</span> empresas ·{" "}
+            <span className="mono">{status.data.opportunities ?? 0}</span> oportunidades ·{" "}
+            <span className="mono">{status.data.leads}</span> leads ·{" "}
+            <span className="mono">{status.data.missions}</span> missões ·{" "}
+            <span className="mono">{status.data.pendingApprovals}</span> aprovações pendentes · modo{" "}
             <span className="badge gold">SIMULAÇÃO</span>
           </p>
         )}
       </Section>
       <div className="grid cols-2">
         <Section title="Agentes — estado atual">
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Agente</th>
-                  <th>Estado</th>
-                  <th>Flags</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(agents.data ?? []).map((a) => (
-                  <tr key={a.agentId}>
-                    <td>
-                      <b>{a.displayName}</b> <span className="muted mono">{a.agentId}</span>
-                    </td>
-                    <td>{STATE_LABEL[a.visual.state] ?? a.visual.state}</td>
-                    <td>
-                      {a.visual.awaitingApproval && <span className="badge magenta">aguardando aprovação</span>}{" "}
-                      {a.visual.simulated && <span className="badge gold">simulado</span>}
-                    </td>
+          <OperationalStateContainer
+            loading={agents.loading}
+            error={agents.error}
+            isEmpty={(agents.data ?? []).length === 0}
+            emptyTitle="Nenhum agente carregado"
+            emptyDescription="Verifique a API local para carregar os 6 especialistas ativos."
+            onRetry={agents.reload}
+            lastUpdated={agents.lastUpdated}
+          >
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Agente</th>
+                    <th>Estado</th>
+                    <th>Flags</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
-        <Section title="Missões recentes">
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Goal</th>
-                  <th>Status</th>
-                  <th>Correlação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(missions.data ?? [])
-                  .slice(-6)
-                  .reverse()
-                  .map((m) => (
-                    <tr key={m.id}>
-                      <td>{m.goal.slice(0, 60)}…</td>
+                </thead>
+                <tbody>
+                  {(agents.data ?? []).map((a) => (
+                    <tr key={a.agentId}>
                       <td>
-                        <Badge status={m.status} />
+                        <b>{a.displayName}</b> <span className="muted mono">{a.agentId}</span>
                       </td>
-                      <td className="mono muted">{m.correlationId.slice(0, 8)}</td>
+                      <td>{STATE_LABEL[a.visual.state] ?? a.visual.state}</td>
+                      <td>
+                        {a.visual.awaitingApproval && <span className="badge magenta">aguardando aprovação</span>}{" "}
+                        {a.visual.simulated && <span className="badge gold">simulado</span>}
+                      </td>
                     </tr>
                   ))}
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          </OperationalStateContainer>
+        </Section>
+        <Section title="Missões recentes">
+          <OperationalStateContainer
+            loading={missions.loading}
+            error={missions.error}
+            isEmpty={(missions.data ?? []).length === 0}
+            emptyTitle="Nenhuma missão registrada"
+            emptyDescription="Rode o fluxo demonstrativo acima para gerar a primeira missão."
+            emptyActionLabel="Rodar fluxo demo"
+            onEmptyAction={onRunDemo}
+            onRetry={missions.reload}
+            lastUpdated={missions.lastUpdated}
+          >
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Goal</th>
+                    <th>Status</th>
+                    <th>Correlação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(missions.data ?? [])
+                    .slice(-6)
+                    .reverse()
+                    .map((m) => (
+                      <tr key={m.id}>
+                        <td>{m.goal.slice(0, 60)}…</td>
+                        <td>
+                          <Badge status={m.status} />
+                        </td>
+                        <td className="mono muted">{m.correlationId.slice(0, 8)}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </OperationalStateContainer>
         </Section>
       </div>
     </div>
@@ -218,31 +229,39 @@ function AgentsView() {
   const agents = useAsync(() => api.agents());
   return (
     <Section title="Equipe ativa — 6 especialistas (modo simulação)">
-      {agents.loading && <div className="loading">carregando…</div>}
-      {agents.error && <div className="error-box">{agents.error} — a API está no ar? (pnpm dev:api)</div>}
-      <div className="grid cols-3">
-        {(agents.data ?? []).map((a) => (
-          <div className="card agent-card" key={a.agentId} style={{ ["--agent-color" as string]: "var(--iris)" }}>
-            <h3>
-              {a.displayName} <span className="mono muted">{a.agentId}</span>
-            </h3>
-            <p className="muted" style={{ minHeight: 40 }}>
-              {a.summary}
-            </p>
-            <div>
-              Estação: <b>{a.station ?? "—"}</b>
+      <OperationalStateContainer
+        loading={agents.loading}
+        error={agents.error}
+        isEmpty={(agents.data ?? []).length === 0}
+        emptyTitle="Nenhum agente disponível"
+        emptyDescription="Aguardando conexão com a API local (pnpm dev:api)."
+        onRetry={agents.reload}
+        lastUpdated={agents.lastUpdated}
+      >
+        <div className="grid cols-3">
+          {(agents.data ?? []).map((a) => (
+            <div className="card bh-platform-card agent-card" key={a.agentId} data-accent="iris" style={{ ["--agent-color" as string]: "var(--iris)" }}>
+              <h3>
+                {a.displayName} <span className="mono muted">{a.agentId}</span>
+              </h3>
+              <p className="muted" style={{ minHeight: 40 }}>
+                {a.summary}
+              </p>
+              <div>
+                Estação: <b>{a.station ?? "—"}</b>
+              </div>
+              <div className="muted">
+                Autonomia máx: {a.autonomyCeiling} · {a.implementationStatus}
+              </div>
+              <div className="agent-state">
+                <span className="badge cyan">{STATE_LABEL[a.visual.state]}</span>
+                {a.visual.awaitingApproval && <span className="badge magenta">aguardando aprovação</span>}
+                <span className="badge gold">simulado</span>
+              </div>
             </div>
-            <div className="muted">
-              Autonomia máx: {a.autonomyCeiling} · {a.implementationStatus}
-            </div>
-            <div className="agent-state">
-              <span className="badge cyan">{STATE_LABEL[a.visual.state]}</span>
-              {a.visual.awaitingApproval && <span className="badge magenta">aguardando aprovação</span>}
-              <span className="badge gold">simulado</span>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </OperationalStateContainer>
     </Section>
   );
 }
@@ -251,41 +270,50 @@ function LeadsView() {
   const leads = useAsync(() => api.leads());
   return (
     <Section title="Leads (dados sintéticos)">
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Empresa</th>
-              <th>Contato</th>
-              <th>Fonte</th>
-              <th>Status</th>
-              <th>Tipo</th>
-              <th>Capturado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(leads.data ?? []).map((l) => (
-              <tr key={l.id}>
-                <td>{l.name ?? "—"}</td>
-                <td>{l.company ?? "—"}</td>
-                <td className="muted">{l.email ?? l.phone ?? "—"}</td>
-                <td>
-                  <span className="mono">{l.source}</span>
-                </td>
-                <td>
-                  <Badge status={l.status} />
-                </td>
-                <td>
-                  {l.synthetic ? <span className="badge gold">SIMULAÇÃO</span> : <span className="badge cyan">REAL</span>}
-                </td>
-                <td className="mono muted">{new Date(l.capturedAt).toLocaleString("pt-BR")}</td>
+      <OperationalStateContainer
+        loading={leads.loading}
+        error={leads.error}
+        isEmpty={(leads.data ?? []).length === 0}
+        emptyTitle="Nenhum lead capturado ainda"
+        emptyDescription="Use o Portal de Captação ou rode o fluxo demonstrativo no Cockpit para gerar leads sintéticos."
+        onRetry={leads.reload}
+        lastUpdated={leads.lastUpdated}
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Empresa</th>
+                <th>Contato</th>
+                <th>Fonte</th>
+                <th>Status</th>
+                <th>Tipo</th>
+                <th>Capturado</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!(leads.data ?? []).length && <p className="muted">Nenhum lead ainda — use a aba Captação ou rode o fluxo demo.</p>}
+            </thead>
+            <tbody>
+              {(leads.data ?? []).map((l) => (
+                <tr key={l.id}>
+                  <td>{l.name ?? "—"}</td>
+                  <td>{l.company ?? "—"}</td>
+                  <td className="muted">{l.email ?? l.phone ?? "—"}</td>
+                  <td>
+                    <span className="mono">{l.source}</span>
+                  </td>
+                  <td>
+                    <Badge status={l.status} />
+                  </td>
+                  <td>
+                    {l.synthetic ? <span className="badge gold">SIMULAÇÃO</span> : <span className="badge cyan">REAL</span>}
+                  </td>
+                  <td className="mono muted">{new Date(l.capturedAt).toLocaleString("pt-BR")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </OperationalStateContainer>
     </Section>
   );
 }
@@ -297,38 +325,50 @@ function MissionsView() {
   return (
     <div className="grid cols-2">
       <Section title="Missões">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Goal</th>
-                <th>Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {(missions.data ?? [])
-                .slice()
-                .reverse()
-                .map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.goal.slice(0, 50)}…</td>
-                    <td>
-                      <Badge status={m.status} />
-                    </td>
-                    <td>
-                      <button className="btn secondary small" onClick={() => setOpen(m.id)}>
-                        ver
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+        <OperationalStateContainer
+          loading={missions.loading}
+          error={missions.error}
+          isEmpty={(missions.data ?? []).length === 0}
+          emptyTitle="Nenhuma missão registrada"
+          emptyDescription="Execute o fluxo demonstrativo no Cockpit Operacional para criar missões."
+          onRetry={missions.reload}
+          lastUpdated={missions.lastUpdated}
+        >
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Goal</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {(missions.data ?? [])
+                  .slice()
+                  .reverse()
+                  .map((m) => (
+                    <tr key={m.id}>
+                      <td>{m.goal.slice(0, 50)}…</td>
+                      <td>
+                        <Badge status={m.status} />
+                      </td>
+                      <td>
+                        <button className="btn secondary small" onClick={() => setOpen(m.id)}>
+                          ver
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </OperationalStateContainer>
       </Section>
       <Section title="Detalhe da missão">
-        {detail.data ? (
+        {detail.loading && open ? (
+          <LoadingState label="Carregando detalhe da missão…" variant="skeleton" />
+        ) : detail.data ? (
           <div>
             <dl className="kv">
               <dt>Status</dt>
@@ -349,7 +389,10 @@ function MissionsView() {
             </dl>
           </div>
         ) : (
-          <p className="muted">Selecione uma missão.</p>
+          <EmptyState
+            title="Nenhuma missão selecionada"
+            description="Selecione uma missão na lista ao lado para inspecionar correlação e runs."
+          />
         )}
       </Section>
     </div>
@@ -438,91 +481,100 @@ function ApprovalsView({ onDecide }: { onDecide: (id: string, d: "approved" | "r
           </select>
         </div>
 
-        <div className="table-wrap">
-          <table data-testid="approvals-table">
-            <thead>
-              <tr>
-                <th>O quê / Escopo</th>
-                <th>Quem solicitou / Quando</th>
-                <th>Contexto e Justificativa</th>
-                <th>Status / Decisão</th>
-                <th>Ação Humana</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(approvals.data ?? []).map((a) => (
-                <tr key={a.id} data-testid={`approval-row-${a.id}`}>
-                  <td>
-                    <b>{APPROVAL_ACTION_LABEL[a.action] ?? a.action}</b>
-                    <br />
-                    <span className="mono muted">{a.action}</span>
-                    <br />
-                    <span className="mono tiny muted">escopo: {a.scope}</span>
-                  </td>
-                  <td>
-                    <span className="mono">{a.requestedBy}</span>
-                    <br />
-                    <span className="mono muted tiny">{new Date(a.createdAt).toLocaleString("pt-BR")}</span>
-                  </td>
-                  <td style={{ maxWidth: 320 }}>
-                    <div>{a.reason}</div>
-                    <div className="mono muted tiny">missão: {a.missionId}</div>
-                  </td>
-                  <td>
-                    <Badge status={a.status} />
-                    {a.decidedBy && (
-                      <div className="mono tiny muted" style={{ marginTop: 4 }}>
-                        Por: <b>{a.decidedBy}</b>
-                        <br />
-                        Em: {a.decidedAt ? new Date(a.decidedAt).toLocaleString("pt-BR") : "—"}
-                        {a.decidedReason ? (
-                          <>
-                            <br />
-                            Obs: {a.decidedReason}
-                          </>
-                        ) : null}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ minWidth: 210 }}>
-                    {a.status === "pending" ? (
-                      <div style={{ display: "grid", gap: 6 }}>
-                        <input
-                          placeholder="Observação / motivo da decisão"
-                          data-testid={`approval-reason-${a.id}`}
-                          value={decisionReason[a.id] ?? ""}
-                          onChange={(e) => setDecisionReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                          style={{ fontSize: 12 }}
-                        />
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button
-                            className="btn small"
-                            data-testid={`approval-approve-${a.id}`}
-                            disabled={busy === a.id}
-                            onClick={() => decide(a, "approved")}
-                          >
-                            Aprovar
-                          </button>
-                          <button
-                            className="btn danger small"
-                            data-testid={`approval-reject-${a.id}`}
-                            disabled={busy === a.id}
-                            onClick={() => decide(a, "rejected")}
-                          >
-                            Rejeitar
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="muted tiny">Decisão consolidada</span>
-                    )}
-                  </td>
+        <OperationalStateContainer
+          loading={approvals.loading}
+          error={approvals.error}
+          isEmpty={(approvals.data ?? []).length === 0}
+          emptyTitle="Nenhuma aprovação neste filtro"
+          emptyDescription="Não há solicitações de supervisão humana correspondentes aos filtros selecionados."
+          onRetry={approvals.reload}
+          lastUpdated={approvals.lastUpdated}
+        >
+          <div className="table-wrap">
+            <table data-testid="approvals-table">
+              <thead>
+                <tr>
+                  <th>O quê / Escopo</th>
+                  <th>Quem solicitou / Quando</th>
+                  <th>Contexto e Justificativa</th>
+                  <th>Status / Decisão</th>
+                  <th>Ação Humana</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!(approvals.data ?? []).length && <p className="muted">Nenhuma aprovação encontrada para este filtro.</p>}
+              </thead>
+              <tbody>
+                {(approvals.data ?? []).map((a) => (
+                  <tr key={a.id} data-testid={`approval-row-${a.id}`}>
+                    <td>
+                      <b>{APPROVAL_ACTION_LABEL[a.action] ?? a.action}</b>
+                      <br />
+                      <span className="mono muted">{a.action}</span>
+                      <br />
+                      <span className="mono tiny muted">escopo: {a.scope}</span>
+                    </td>
+                    <td>
+                      <span className="mono">{a.requestedBy}</span>
+                      <br />
+                      <span className="mono muted tiny">{new Date(a.createdAt).toLocaleString("pt-BR")}</span>
+                    </td>
+                    <td style={{ maxWidth: 320 }}>
+                      <div>{a.reason}</div>
+                      <div className="mono muted tiny">missão: {a.missionId}</div>
+                    </td>
+                    <td>
+                      <Badge status={a.status} />
+                      {a.decidedBy && (
+                        <div className="mono tiny muted" style={{ marginTop: 4 }}>
+                          Por: <b>{a.decidedBy}</b>
+                          <br />
+                          Em: {a.decidedAt ? new Date(a.decidedAt).toLocaleString("pt-BR") : "—"}
+                          {a.decidedReason ? (
+                            <>
+                              <br />
+                              Obs: {a.decidedReason}
+                            </>
+                          ) : null}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ minWidth: 210 }}>
+                      {a.status === "pending" ? (
+                        <div style={{ display: "grid", gap: 6 }}>
+                          <input
+                            placeholder="Observação / motivo da decisão"
+                            data-testid={`approval-reason-${a.id}`}
+                            value={decisionReason[a.id] ?? ""}
+                            onChange={(e) => setDecisionReason((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                            style={{ fontSize: 12 }}
+                          />
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <button
+                              className="btn small"
+                              data-testid={`approval-approve-${a.id}`}
+                              disabled={busy === a.id}
+                              onClick={() => decide(a, "approved")}
+                            >
+                              Aprovar
+                            </button>
+                            <button
+                              className="btn danger small"
+                              data-testid={`approval-reject-${a.id}`}
+                              disabled={busy === a.id}
+                              onClick={() => decide(a, "rejected")}
+                            >
+                              Rejeitar
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="muted tiny">Decisão consolidada</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </OperationalStateContainer>
       </Section>
 
       <Section title="Registrar Solicitação de Supervisão Humana">
@@ -681,11 +733,21 @@ function TimelineView() {
 }
 
 export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
+}
+
+function AppContent() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [pipelineOppId, setPipelineOppId] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [isCaptureModalOpen, setIsCaptureModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
 
   const [user, setUser] = useState<SessionUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -700,7 +762,19 @@ export default function App() {
 
   useEffect(() => {
     if (authChecked && !user && tab !== "capture") setTab("capture");
-  }, [user, authChecked]);
+  }, [user, authChecked, tab]);
+
+  useEffect(() => {
+    if (!user) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [user]);
 
   const logout = async () => {
     await api.logout().catch(() => undefined);
@@ -733,40 +807,23 @@ export default function App() {
     setTab("pipeline");
   };
 
-  return (
-    <div className="layout">
-      <header className="topbar">
-        <div className="brand">
-          Birthub <span className="go">Growth</span> <span className="enlouq">Office</span>
-        </div>
-        <span className="sim-badge">MODO SIMULAÇÃO</span>
-        {user && (
-          <span className="muted" style={{ fontSize: 12 }}>
-            {user.name} · {user.role}{" "}
-            <button className="btn secondary small" onClick={logout}>
-              sair
-            </button>
-          </span>
-        )}
-        <nav className="nav" aria-label="Seções">
-          {user ? (
-            TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
-                {t.label}
-              </button>
-            ))
-          ) : (
-            <>
-              <a href="#solucao">Solução</a>
-              <a href="#pilares">Pilares</a>
-              <a href="#agentes">Agentes</a>
-              <a href="#governanca">Governança</a>
-              <a href="#faq">FAQ</a>
-              <a href="#acesso">Acesso</a>
-            </>
-          )}
-        </nav>
-        {!user && (
+  // Portal público / Login (mantido intacto conforme DESIGN.md)
+  if (!user) {
+    return (
+      <div className="layout">
+        <header className="topbar">
+          <div className="brand">
+            Birthub <span className="go">Growth</span> <span className="enlouq">Office</span>
+          </div>
+          <span className="sim-badge">MODO SIMULAÇÃO</span>
+          <nav className="nav" aria-label="Seções">
+            <a href="#solucao">Solução</a>
+            <a href="#pilares">Pilares</a>
+            <a href="#agentes">Agentes</a>
+            <a href="#governanca">Governança</a>
+            <a href="#faq">FAQ</a>
+            <a href="#acesso">Acesso</a>
+          </nav>
           <div className="topbar-actions">
             <button
               type="button"
@@ -776,63 +833,102 @@ export default function App() {
               <span>📋 Manifestar Interesse (Modal)</span>
             </button>
           </div>
-        )}
-      </header>
-      <main>
-        {notice && (
-          <div className="card" style={{ borderColor: "var(--cyan)", marginBottom: 16 }}>
-            {notice}
-          </div>
-        )}
-        {authChecked && !user ? (
-          <PublicPortalView
-            onLogin={(u) => {
-              setUser(u);
-              setTab("dashboard");
-            }}
-          />
-        ) : (
-          <>
-            {tab === "capture" && (
-              <PublicPortalView
-                onLogin={(u) => {
-                  setUser(u);
-                  setTab("dashboard");
-                }}
-              />
-            )}
-            {user && tab === "dashboard" && <Dashboard onRunDemo={runDemo} running={running} />}
-            {user && tab === "ai_providers" && <AiProvidersView />}
-            {user && tab === "dossier" && <ConsolidatedDossierView />}
-            {user && tab === "readiness" && <ReadinessView />}
-            {user && tab === "pilot_metrics" && <PilotMetricsView />}
-            {user && tab === "scout" && <ScoutView onOpenPipeline={openPipeline} />}
-            {user && tab === "pipeline" && <PipelineView initialOpportunityId={pipelineOppId} />}
-            {user && tab === "icp" && <IcpView />}
-            {user && tab === "communication" && <CommunicationView />}
-            {user && tab === "offers" && <OfferCatalogView />}
-            {user && tab === "agents" && <AgentsView />}
-            {user && tab === "leads" && <LeadsView />}
-            {user && tab === "missions" && <MissionsView />}
-            {user && tab === "approvals" && <ApprovalsView onDecide={decide} />}
-            {user && tab === "costs" && <CostsView />}
-            {user && tab === "catalog" && <CatalogView />}
-            {user && tab === "timeline" && <TimelineView />}
-            {user && tab === "office" && (
-              <Suspense fallback={<div className="card muted">Carregando escritório 3D…</div>}>
-                <OfficeView onOpenScout={() => setTab("scout")} onOpenPipeline={openPipeline} />
-              </Suspense>
-            )}
-          </>
-        )}
-        <CaptureModal isOpen={isCaptureModalOpen} onClose={() => setIsCaptureModalOpen(false)} />
-        <footer style={{ marginTop: 32, paddingBottom: 24, fontSize: 12, textAlign: "center" }}>
-          <span className="subtitle-ice-cyan">
-            Birthub Growth Office · Ecossistema Comercial Integrado · Governança AGENTS.md · persistência local · nenhum envio externo ·{" "}
-          </span>
-          <span className="badge gold">SIMULAÇÃO</span>
-        </footer>
-      </main>
+        </header>
+        <main>
+          {authChecked ? (
+            <PublicPortalView
+              onLogin={(u) => {
+                setUser(u);
+                setTab("dashboard");
+              }}
+            />
+          ) : (
+            <LoadingState label="Verificando sessão…" variant="skeleton" />
+          )}
+          <CaptureModal isOpen={isCaptureModalOpen} onClose={() => setIsCaptureModalOpen(false)} />
+          <footer style={{ marginTop: 32, paddingBottom: 24, fontSize: 12, textAlign: "center" }}>
+            <span className="subtitle-ice-cyan">
+              Birthub Growth Office · Ecossistema Comercial Integrado · Governança AGENTS.md · persistência local · nenhum envio externo ·{" "}
+            </span>
+            <span className="badge gold">SIMULAÇÃO</span>
+          </footer>
+        </main>
+      </div>
+    );
+  }
+
+  // Plataforma Autenticada (/app/* — modo Operate BirthHub 360°)
+  return (
+    <div className="bh-app-shell">
+      <Sidebar
+        activeTab={tab}
+        onSelectTab={setTab}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <div className="bh-main-column">
+        <AppTopbar
+          activeTab={tab}
+          user={user}
+          onLogout={logout}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandPalette={() => setCommandOpen(true)}
+        />
+
+        <main className="bh-content-area">
+          {notice && (
+            <div className="card bh-platform-card" data-accent="cyan" style={{ marginBottom: 16 }}>
+              {notice}
+            </div>
+          )}
+
+          {tab === "capture" && (
+            <PublicPortalView
+              onLogin={(u) => {
+                setUser(u);
+                setTab("dashboard");
+              }}
+            />
+          )}
+          {tab === "dashboard" && <Dashboard onRunDemo={runDemo} running={running} />}
+          {tab === "ai_providers" && <AiProvidersView />}
+          {tab === "dossier" && <ConsolidatedDossierView />}
+          {tab === "readiness" && <ReadinessView />}
+          {tab === "pilot_metrics" && <PilotMetricsView />}
+          {tab === "scout" && <ScoutView onOpenPipeline={openPipeline} />}
+          {tab === "pipeline" && <PipelineView initialOpportunityId={pipelineOppId} />}
+          {tab === "icp" && <IcpView />}
+          {tab === "communication" && <CommunicationView />}
+          {tab === "offers" && <OfferCatalogView />}
+          {tab === "agents" && <AgentsView />}
+          {tab === "leads" && <LeadsView />}
+          {tab === "missions" && <MissionsView />}
+          {tab === "approvals" && <ApprovalsView onDecide={decide} />}
+          {tab === "costs" && <CostsView />}
+          {tab === "catalog" && <CatalogView />}
+          {tab === "timeline" && <TimelineView />}
+          {tab === "office" && (
+            <Suspense fallback={<LoadingState label="Carregando escritório 3D…" variant="skeleton" />}>
+              <OfficeView onOpenScout={() => setTab("scout")} onOpenPipeline={openPipeline} />
+            </Suspense>
+          )}
+
+          <CaptureModal isOpen={isCaptureModalOpen} onClose={() => setIsCaptureModalOpen(false)} />
+          <footer style={{ marginTop: 32, paddingBottom: 24, fontSize: 12, textAlign: "center" }}>
+            <span style={{ color: "var(--ink-2)" }}>
+              Birthub Growth Office · Ecossistema Comercial Integrado · Governança AGENTS.md · persistência local · nenhum envio externo ·{" "}
+            </span>
+            <span className="badge gold">SIMULAÇÃO</span>
+          </footer>
+        </main>
+      </div>
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        onSelectTab={setTab}
+      />
     </div>
   );
 }

@@ -36,3 +36,16 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, [reload]);
   return { data, error, loading, lastUpdated, reload };
 }
+
+/**
+ * Atrasa um valor até a pessoa parar de digitar por `delayMs`. Usado nas buscas para não
+ * disparar uma requisição a cada tecla quando a lista cresce (centenas de empresas e agentes).
+ */
+export function useDebouncedValue<T>(value: T, delayMs = 300): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(t);
+  }, [value, delayMs]);
+  return debounced;
+}

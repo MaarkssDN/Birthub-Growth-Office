@@ -105,20 +105,28 @@ try {
   await page.waitForSelector("[data-testid='scout-dossier']", { timeout: 8000 });
   record("Central Scout: abertura de dossiê individual", true);
 
+  // Toda decisão do Scout pede confirmação com justificativa escrita pela pessoa.
+  const confirmWith = async (testId, text) => {
+    await page.fill(`[data-testid='${testId}-reason']`, text);
+    await page.click(`[data-testid='${testId}-confirm']`);
+    await page.waitForTimeout(500);
+  };
+
   // Aprova a empresa dentro do dossiê (ou garante que está aprovada)
   await page.click("[data-testid='scout-dossier'] button:has-text('aprovar empresa')");
-  await page.waitForTimeout(500);
+  await confirmWith("dossier-review-confirm", "Aderência ao ICP conferida no dossiê");
 
   // Rejeita uma segunda empresa na tabela para provar fluxo aprovar/rejeitar
   const betaRejectBtn = page.locator("[data-testid='scout-reject-btn-11444777000161']");
   if ((await betaRejectBtn.count()) > 0) {
     await betaRejectBtn.click();
-    await page.waitForTimeout(400);
+    await confirmWith("scout-row-confirm", "Fora do perfil de cliente ideal");
   }
   record("Central Scout: aprovar e rejeitar empresas", true);
 
   // Criar oportunidade comercial a partir do dossiê
   await page.click("[data-testid='dossier-create-opportunity']");
+  await confirmWith("dossier-promote-confirm", "Empresa aprovada e com sinais públicos de expansão");
   await page.waitForSelector("[data-testid='dossier-status-msg']", { timeout: 8000 });
   const createMsg1 = await page.textContent("[data-testid='dossier-status-msg']");
   record(
@@ -129,7 +137,7 @@ try {
 
   // Repetir criação sem duplicação
   await page.click("[data-testid='dossier-create-opportunity']");
-  await page.waitForTimeout(500);
+  await confirmWith("dossier-promote-confirm", "Segunda tentativa para provar idempotência");
   const createMsg2 = await page.textContent("[data-testid='dossier-status-msg']");
   record(
     "Central Scout: repetir 'Criar oportunidade comercial' sem duplicação (idempotente)",

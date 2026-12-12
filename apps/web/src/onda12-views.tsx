@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "./api";
 import { statusLabel } from "./components/ui/statusLabel";
+import { useFocusTrap } from "./components/ui/useFocusTrap";
 
 // Fecha um modal com Escape enquanto ele estiver aberto.
 function useEscapeToClose(open: boolean, onClose: () => void) {
@@ -44,6 +45,8 @@ export function IcpView() {
   const [compResult, setCompResult] = useState<any>(null);
   useEscapeToClose(showNewModal, () => setShowNewModal(false));
   useEscapeToClose(compareModal, () => { setCompareModal(false); setCompResult(null); });
+  const newModalRef = useFocusTrap<HTMLDivElement>(showNewModal);
+  const compareModalRef = useFocusTrap<HTMLDivElement>(compareModal);
 
   const loadData = async () => {
     setLoading(true);
@@ -349,7 +352,7 @@ export function IcpView() {
       {/* Modal: Novo Perfil / Nova Versão */}
       {showNewModal && (
         <div className="modal-backdrop">
-          <div className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-icp-modal-title" style={{ width: "520px", maxHeight: "90vh", overflowY: "auto" }}>
+          <div ref={newModalRef} className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-icp-modal-title" style={{ width: "520px", maxHeight: "90vh", overflowY: "auto" }}>
             <h3 id="o12-icp-modal-title">{isVersionMode ? `Criar Versão ${selectedProfile.version + 1} de ${selectedProfile.name}` : "Criar Novo Perfil de ICP"}</h3>
             <form onSubmit={handleCreate}>
               {!isVersionMode && (
@@ -419,7 +422,7 @@ export function IcpView() {
       {/* Modal: Comparação de Versões */}
       {compareModal && (
         <div className="modal-backdrop">
-          <div className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-compare-modal-title" style={{ width: "600px", maxHeight: "90vh", overflowY: "auto" }}>
+          <div ref={compareModalRef} className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-compare-modal-title" style={{ width: "600px", maxHeight: "90vh", overflowY: "auto" }}>
             <h3 id="o12-compare-modal-title">Comparador de Versões de ICP</h3>
             <div className="grid-2col" style={{ gap: "12px", margin: "12px 0" }}>
               <div>
@@ -731,6 +734,7 @@ export function OfferCatalogView() {
 
   const [newModal, setNewModal] = useState(false);
   useEscapeToClose(newModal, () => setNewModal(false));
+  const claimModalRef = useFocusTrap<HTMLDivElement>(newModal);
   const [newCat, setNewCat] = useState("feature");
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
@@ -868,7 +872,7 @@ export function OfferCatalogView() {
 
       {newModal && (
         <div className="modal-backdrop">
-          <div className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-claim-modal-title" style={{ width: "500px" }}>
+          <div ref={claimModalRef} className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-claim-modal-title" style={{ width: "500px" }}>
             <h3 id="o12-claim-modal-title">Nova Alegação Comercial</h3>
             <form onSubmit={handleCreate}>
               <label htmlFor="o12-categoria">Categoria</label>

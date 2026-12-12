@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BirthHubOfficialLogo } from "../brand/BirthHubLogo";
 import { IconChevronLeft, IconChevronRight } from "../icons/Icons";
 import { NAV_MODULES, type TabId } from "./navigation";
+import { useFocusTrap } from "../ui/useFocusTrap";
 
 interface SidebarProps {
   activeTab: TabId;
@@ -15,6 +16,7 @@ interface SidebarProps {
 const COLLAPSE_KEY = "@bgo:sidebar-collapsed";
 
 export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile, counts }: SidebarProps) {
+  const drawerRef = useFocusTrap<HTMLDivElement>(mobileOpen);
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(COLLAPSE_KEY) === "true";
@@ -130,6 +132,7 @@ export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile, cou
       <div className="bh-sidebar-desktop">{renderContent(false)}</div>
       {mobileOpen && (
         <div
+          ref={drawerRef}
           className="bh-mobile-drawer-backdrop"
           role="dialog"
           aria-modal="true"

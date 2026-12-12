@@ -54,6 +54,14 @@ describe("Central Scout — API (G111-G115)", () => {
     });
     expect(denied.statusCode).toBe(403);
 
+    // Decisão sem justificativa escrita é recusada; nada é preenchido automaticamente.
+    const semMotivo = await app.inject({
+      method: "POST", url: `/api/scout/companies/${id}/review`,
+      headers: auth,
+      payload: { decision: "approved", reason: "   " },
+    });
+    expect(semMotivo.statusCode).toBe(400);
+
     const ok = await app.inject({
       method: "POST", url: `/api/scout/companies/${id}/review`,
       headers: auth,

@@ -1460,10 +1460,11 @@ export async function onboardVoluntaryLead(
     throw new Error("Não foi possível resolver empresa alvo para o lead voluntário");
   }
 
+  const leadConsented = lead.consent?.optIn === true || lead.privacy?.marketingOptIn === true;
   const promoResult = await deps.opportunities.promoteCompany({
     companyId: company.id,
     approvedBy: actor,
-    justification: `Lead voluntário (${lead.name ?? lead.id}) com consentimento registrado. Interesse: ${lead.interest ?? "Apresentação e proposta"}`,
+    justification: `Lead voluntário (${lead.name ?? lead.id}) ${leadConsented ? "com consentimento registrado" : "sem consentimento individual registrado"}. Interesse: ${lead.interest ?? "Apresentação e proposta"}`,
     correlationId,
   });
 
@@ -1478,7 +1479,7 @@ export async function onboardVoluntaryLead(
       opportunityId: opp.id,
       companyId: company.id,
       actor,
-      consentVerified: true,
+      consentVerified: leadConsented,
       synthetic: lead.synthetic,
     },
     { agentId: "relay" },
@@ -1539,12 +1540,19 @@ export async function buildConsolidatedDossier(
 
   const company = opp.companyId && deps.companies ? await deps.companies.getCompany(opp.companyId) : undefined;
   const leads = await store.listLeads();
-  const lead = leads.find(
-    (l) =>
-      opp.source.includes(l.id) ||
-      (company && l.company && l.company.toLowerCase() === company.razaoSocial.toLowerCase()) ||
-      (company && l.name && l.name.toLowerCase() === company.razaoSocial.toLowerCase()),
-  );
+  // O consentimento é de uma pessoa, não da empresa. Primeiro vale o lead que originou a
+  // oportunidade; pelo nome da empresa só quando houver exatamente um lead dela, para não
+  // emprestar o consentimento de outra pessoa da mesma empresa.
+  const companyName = company?.razaoSocial.toLowerCase();
+  const sameCompanyLeads = companyName
+    ? leads.filter(
+        (l) => l.company?.toLowerCase() === companyName || l.name?.toLowerCase() === companyName,
+      )
+    : [];
+  const lead =
+    leads.find((l) => opp.source.includes(l.id)) ??
+    (sameCompanyLeads.length === 1 ? sameCompanyLeads[0] : undefined);
+  const consentGiven = lead?.consent?.optIn === true || lead?.privacy?.marketingOptIn === true;
 
   const subject: ConsolidatedDossierSubject = {
     id: lead?.id ?? company?.id ?? opp.id,
@@ -1552,12 +1560,12 @@ export async function buildConsolidatedDossier(
     name: lead?.name ?? company?.razaoSocial ?? "Organização Prospectada",
     company: company?.razaoSocial ?? lead?.company ?? "Empresa Alvo",
     cnpj: company?.cnpj,
-    email: lead?.email ?? "contato@empresa.sintetica.interno",
-    phone: lead?.phone ?? "(11) 90000-0000",
+    ...(lead?.email ? { email: lead.email } : {}),
+    ...(lead?.phone ? { phone: lead.phone } : {}),
     source: lead?.source ?? opp.source ?? "scout",
     capturedAt: lead?.capturedAt ?? opp.createdAt,
-    consentGiven: Boolean(lead?.consent?.optIn || lead?.privacy?.marketingOptIn || lead !== undefined),
-    privacyVersion: lead?.privacy?.noticeVersion ?? "lgpd-v1",
+    consentGiven,
+    ...(lead?.privacy?.noticeVersion ? { privacyVersion: lead.privacy.noticeVersion } : {}),
     contactPreferences: lead?.privacy?.channels ?? (lead?.consent?.channel ? [lead.consent.channel] : ["email" as Channel]),
   };
 
@@ -1619,7 +1627,9 @@ export async function buildConsolidatedDossier(
       facts: [
         `Empresa: ${subject.company} (CNPJ ${subject.cnpj ?? "Não informado"})`,
         `Origem da prospecção: ${subject.source}`,
-        `Consentimento e aviso LGPD registrados sob versão ${subject.privacyVersion ?? "lgpd-v1"}`,
+        subject.consentGiven
+          ? `Consentimento do lead ${subject.name} registrado (aviso LGPD versão ${subject.privacyVersion ?? "não informada"})`
+          : "Sem consentimento individual registrado: nenhum contato deve ser feito até o lead consentir",
       ],
       inferences: [
         `Score de aderência ao ICP: ${opp.icpScore ?? 75}/100`,

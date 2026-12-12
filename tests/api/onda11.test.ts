@@ -84,6 +84,15 @@ describe("Onda 11 — Empresa → Oportunidade, 6 Agentes, Pipeline e Aprovaçõ
     });
     expect(deniedAuditorOpp.statusCode).toBe(403);
 
+    // Promoção sem justificativa escrita é recusada; nada é preenchido automaticamente.
+    const semJustificativa = await app.inject({
+      method: "POST",
+      url: `/api/scout/companies/${company.id}/opportunity`,
+      headers: headersOp,
+      payload: { justification: " " },
+    });
+    expect(semJustificativa.statusCode).toBe(400);
+
     // 5. 10 chamadas concorrentes de criação de oportunidade (duplo clique / retry / corrida)
     const concurrentResponses = await Promise.all(
       Array.from({ length: 10 }, () =>
@@ -145,13 +154,13 @@ describe("Onda 11 — Empresa → Oportunidade, 6 Agentes, Pipeline e Aprovaçõ
       method: "POST",
       url: `/api/scout/companies/${companyA.id}/review`,
       headers: headersOp,
-      payload: { decision: "approved" },
+      payload: { decision: "approved", reason: "Justificativa escrita pelo revisor no teste" },
     });
     await app.inject({
       method: "POST",
       url: `/api/scout/companies/${companyB.id}/review`,
       headers: headersOp,
-      payload: { decision: "approved" },
+      payload: { decision: "approved", reason: "Justificativa escrita pelo revisor no teste" },
     });
 
     // Promoção direta de companyA
@@ -340,7 +349,7 @@ describe("Onda 11 — Empresa → Oportunidade, 6 Agentes, Pipeline e Aprovaçõ
       method: "POST",
       url: `/api/scout/companies/${co.id}/review`,
       headers: headersOp,
-      payload: { decision: "approved" },
+      payload: { decision: "approved", reason: "Justificativa escrita pelo revisor no teste" },
     });
     const oppRes = await app.inject({
       method: "POST",

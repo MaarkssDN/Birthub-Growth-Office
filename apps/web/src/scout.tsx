@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useAsync } from "./hooks";
+import { useAsync, useDebouncedValue } from "./hooks";
 import { api, type OpportunityRecord, type ScoutCompany } from "./api";
 import { SimulationBadge } from "./components/ui/StateBadge";
 import { statusLabel } from "./components/ui/statusLabel";
+import { DecisionConfirm, type DecisionFact } from "./components/ui/DecisionConfirm";
 
 /** Códigos de entrega ficam fora do rótulo principal, mas acessíveis para rastreabilidade. */
 function TraceLine({ codes }: { codes: string }) {
@@ -49,6 +50,68 @@ const PRIORITY_BADGE: Record<string, string> = {
   critical: "magenta",
 };
 
+type ScoutDecision = "approved" | "rejected" | "archived" | "promote";
+
+/** O que cada decisão da Central Scout faz, para a confirmação antes de registrar. */
+function scoutDecisionCopy(
+  c: Pick<ScoutCompany, "razaoSocial" | "cnpj" | "score">,
+  decision: ScoutDecision,
+  requireApproval = false,
+): { title: string; facts: DecisionFact[]; confirmLabel: string; danger: boolean } {
+  const destino = `${c.razaoSocial} (CNPJ ${c.cnpj})`;
+  switch (decision) {
+    case "approved":
+      return {
+        title: "Aprovar a empresa?",
+        confirmLabel: "Confirmar aprovação",
+        danger: false,
+        facts: [
+          { label: "Ação", value: "Aprovar a empresa na Central Scout" },
+          { label: "Destino", value: destino },
+          { label: "Efeito esperado", value: "A empresa fica liberada para virar oportunidade comercial. Nenhum contato é feito." },
+        ],
+      };
+    case "rejected":
+      return {
+        title: "Rejeitar a empresa?",
+        confirmLabel: "Confirmar rejeição",
+        danger: true,
+        facts: [
+          { label: "Ação", value: "Rejeitar a empresa na Central Scout" },
+          { label: "Destino", value: destino },
+          { label: "Efeito esperado", value: "A empresa não segue para prospecção e não pode virar oportunidade." },
+        ],
+      };
+    case "archived":
+      return {
+        title: "Arquivar a empresa?",
+        confirmLabel: "Confirmar arquivamento",
+        danger: false,
+        facts: [
+          { label: "Ação", value: "Arquivar a empresa" },
+          { label: "Destino", value: destino },
+          { label: "Efeito esperado", value: "A empresa sai da fila de revisão, sem decisão sobre a aderência." },
+        ],
+      };
+    case "promote":
+      return {
+        title: "Criar oportunidade comercial?",
+        confirmLabel: requireApproval ? "Enviar para aprovação" : "Confirmar criação",
+        danger: false,
+        facts: [
+          { label: "Ação", value: "Criar oportunidade comercial a partir da empresa" },
+          { label: "Destino", value: `Pipeline comercial · ${destino}` },
+          {
+            label: "Efeito esperado",
+            value: requireApproval
+              ? "O pedido vai para a Central de Aprovações. A oportunidade só é criada depois da aprovação."
+              : `A oportunidade entra no primeiro estágio do Pipeline com score ${c.score}/100. Nenhum contato pessoal é criado.`,
+          },
+        ],
+      };
+  }
+}
+
 const SAMPLE_SCOUT_CSV = [
   "cnpj,razao_social,nome_fantasia,cnae,porte,situacao,municipio,uf",
   "11.222.333/0001-81,ALFA SISTEMAS B2B LTDA,Alfa Cloud,6201-5/01,MEDIO,ATIVA,Sao Paulo,SP",
@@ -68,33 +131,30 @@ function Dossier({
   onOpenPipeline?: (opportunityId?: string) => void;
 }) {
   const detail = useAsync(() => api.scoutCompany(company.id), [company.id]);
-  const [justification, setJustification] = useState(
-    "Aderência confirmada ao ICP na Central Scout — promover para prospecção comercial supervisionada",
-  );
   const [requireApproval, setRequireApproval] = useState(false);
-  const [reviewReason, setReviewReason] = useState("");
+  const [pendingDecision, setPendingDecision] = useState<ScoutDecision | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const d = detail.data?.company ?? company;
   const opp = detail.data?.opportunity ?? null;
 
-  const doReview = async (decision: "approved" | "rejected" | "archived") => {
+  // Os erros sobem para a confirmação, que os mostra sem fechar o painel.
+  const doReview = async (decision: "approved" | "rejected" | "archived", reason: string) => {
     setBusy(true);
     setStatusMsg(null);
     try {
-      await api.scoutReview(d.id, decision, reviewReason.trim() || undefined);
-      setStatusMsg(`Revisão registrada: ${REVIEW_LABEL[decision]}.`);
+      await api.scoutReview(d.id, decision, reason);
+      setStatusMsg(`Revisão registrada: ${REVIEW_LABEL[decision]}, com a sua justificativa na trilha.`);
+      setPendingDecision(null);
       detail.reload();
       onReviewed();
-    } catch (e) {
-      setStatusMsg(`Erro ao revisar: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const doPromote = async () => {
+  const doPromote = async (justification: string) => {
     setBusy(true);
     setStatusMsg(null);
     try {
@@ -102,6 +162,7 @@ function Dossier({
         justification,
         requireApproval,
       });
+      setPendingDecision(null);
       if (r.queuedForApproval) {
         setStatusMsg(
           `Promoção enviada para a Central de Aprovações (ID ${r.approval?.id.slice(0, 10)}…).`,
@@ -117,8 +178,6 @@ function Dossier({
       }
       detail.reload();
       onReviewed();
-    } catch (e) {
-      setStatusMsg(`Erro ao criar oportunidade: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -178,35 +237,30 @@ function Dossier({
           <span>
             Status atual: <span className={`badge ${REVIEW_BADGE[d.reviewStatus] ?? "dim"}`}>{REVIEW_LABEL[d.reviewStatus]}</span>
           </span>
-          <input
-            aria-label="Observação ou motivo da revisão"
-            placeholder="Observação / motivo da revisão"
-            value={reviewReason}
-            onChange={(e) => setReviewReason(e.target.value)}
-            style={{ flex: 1, minWidth: 180 }}
-          />
-          <button className="btn small" disabled={busy} onClick={() => doReview("approved")}>
-            aprovar empresa
+          <button className="btn small" disabled={busy} onClick={() => setPendingDecision("approved")}>
+            Aprovar empresa
           </button>
-          <button className="btn secondary small" disabled={busy} onClick={() => doReview("rejected")}>
-            rejeitar
+          <button className="btn secondary small" disabled={busy} onClick={() => setPendingDecision("rejected")}>
+            Rejeitar
           </button>
-          <button className="btn secondary small" disabled={busy} onClick={() => doReview("archived")}>
-            arquivar
+          <button className="btn secondary small" disabled={busy} onClick={() => setPendingDecision("archived")}>
+            Arquivar
           </button>
         </div>
+        {pendingDecision && pendingDecision !== "promote" && (
+          <DecisionConfirm
+            key={pendingDecision}
+            testId="dossier-review-confirm"
+            {...scoutDecisionCopy(d, pendingDecision)}
+            onCancel={() => setPendingDecision(null)}
+            onConfirm={(reason) => doReview(pendingDecision, reason)}
+          />
+        )}
 
         <div style={{ borderTop: "1px dashed var(--line-strong)", paddingTop: 10, display: "grid", gap: 8 }}>
-          <label htmlFor="dossier-opportunity-justification" className="muted" style={{ fontSize: 12 }}>
-            Justificativa comercial para promover ao Pipeline (nenhum contato pessoal fictício será criado):
-          </label>
-          <input
-            id="dossier-opportunity-justification"
-            data-testid="dossier-opportunity-justification"
-            value={justification}
-            onChange={(e) => setJustification(e.target.value)}
-            placeholder="Justificativa comercial auditável"
-          />
+          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+            Promover ao Pipeline pede a sua justificativa. Nenhum contato pessoal fictício é criado.
+          </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
               <input
@@ -220,7 +274,7 @@ function Dossier({
               className="btn"
               data-testid="dossier-create-opportunity"
               disabled={busy || d.reviewStatus !== "approved"}
-              onClick={doPromote}
+              onClick={() => setPendingDecision("promote")}
             >
               Criar oportunidade comercial
             </button>
@@ -237,6 +291,15 @@ function Dossier({
               </>
             )}
           </div>
+          {pendingDecision === "promote" && (
+            <DecisionConfirm
+              key={`promote-${requireApproval}`}
+              testId="dossier-promote-confirm"
+              {...scoutDecisionCopy(d, "promote", requireApproval)}
+              onCancel={() => setPendingDecision(null)}
+              onConfirm={doPromote}
+            />
+          )}
           {d.reviewStatus !== "approved" && (
             <p className="muted" style={{ fontSize: 12, margin: 0 }}>
               ⚠️ Regra de governança: uma empresa importada não é automaticamente um lead ou oportunidade. Aprove a empresa primeiro para liberar a criação de oportunidade comercial.
@@ -300,7 +363,11 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
   const [selected, setSelected] = useState<ScoutCompany | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const companies = useAsync(() => api.scoutCompanies(filters), [JSON.stringify(filters)]);
+  const [pending, setPending] = useState<{ company: ScoutCompany; decision: ScoutDecision } | null>(null);
+  // A busca por texto espera a pessoa parar de digitar; os demais filtros valem na hora.
+  const debouncedQ = useDebouncedValue(filters.q ?? "", 300);
+  const companyQuery = { ...filters, q: debouncedQ };
+  const companies = useAsync(() => api.scoutCompanies(companyQuery), [JSON.stringify(companyQuery)]);
   const batches = useAsync(() => api.scoutImports());
 
   const doImport = async () => {
@@ -318,28 +385,27 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
     }
   };
 
-  const review = async (c: ScoutCompany, decision: "approved" | "rejected" | "archived") => {
+  // Decisões da tabela passam pela mesma confirmação do dossiê: ação, destino, efeito e
+  // justificativa escrita pela pessoa. Erros sobem para o formulário de confirmação.
+  const review = async (c: ScoutCompany, decision: "approved" | "rejected" | "archived", reason: string) => {
     setBusyId(c.id);
     setNotice(null);
     try {
-      // Ação rápida da tabela: não inventa justificativa. Para registrar um motivo, use o dossiê.
-      await api.scoutReview(c.id, decision);
-      setNotice(`Empresa ${c.razaoSocial} marcada como ${REVIEW_LABEL[decision]} — registrado na auditoria.`);
+      await api.scoutReview(c.id, decision, reason);
+      setNotice(`Empresa ${c.razaoSocial} marcada como ${REVIEW_LABEL[decision]}, com a sua justificativa registrada na auditoria.`);
+      setPending(null);
       companies.reload();
-    } catch (e) {
-      setNotice(`Erro: ${(e as Error).message}`);
     } finally {
       setBusyId(null);
     }
   };
 
-  const createOpportunityFromRow = async (c: ScoutCompany) => {
+  const createOpportunityFromRow = async (c: ScoutCompany, justification: string) => {
     setBusyId(c.id);
     setNotice(null);
     try {
-      const r = await api.promoteCompanyToOpportunity(c.id, {
-        justification: `Promoção direta na Central Scout para ${c.razaoSocial} (score ICP ${c.score}/100)`,
-      });
+      const r = await api.promoteCompanyToOpportunity(c.id, { justification });
+      setPending(null);
       if (r.duplicate) {
         setNotice(
           `Idempotente: oportunidade comercial ${r.opportunity?.id} já existe para ${c.razaoSocial} — nenhuma duplicação criada.`,
@@ -352,8 +418,6 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
         );
       }
       companies.reload();
-    } catch (e) {
-      setNotice(`Erro: ${(e as Error).message}`);
     } finally {
       setBusyId(null);
     }
@@ -504,7 +568,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
               </tr>
             </thead>
             <tbody>
-              {(companies.data?.items ?? []).map((c) => (
+              {(companies.data?.items ?? []).map((c) => [
                 <tr key={c.id} data-testid={`scout-row-${c.cnpj}`}>
                   <td>
                     <b>{c.razaoSocial}</b>
@@ -543,7 +607,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                           className="btn small"
                           data-testid={`scout-approve-btn-${c.cnpj}`}
                           disabled={busyId === c.id}
-                          onClick={() => review(c, "approved")}
+                          onClick={() => setPending({ company: c, decision: "approved" })}
                         >
                           aprovar
                         </button>{" "}
@@ -551,7 +615,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                           className="btn secondary small"
                           data-testid={`scout-reject-btn-${c.cnpj}`}
                           disabled={busyId === c.id}
-                          onClick={() => review(c, "rejected")}
+                          onClick={() => setPending({ company: c, decision: "rejected" })}
                         >
                           rejeitar
                         </button>
@@ -563,7 +627,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                           className="btn small"
                           data-testid={`scout-create-opp-btn-${c.cnpj}`}
                           disabled={busyId === c.id}
-                          onClick={() => createOpportunityFromRow(c)}
+                          onClick={() => setPending({ company: c, decision: "promote" })}
                         >
                           Criar oportunidade comercial
                         </button>{" "}
@@ -578,8 +642,25 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                       </>
                     )}
                   </td>
-                </tr>
-              ))}
+                </tr>,
+                pending?.company.id === c.id && (
+                  <tr key={`${c.id}-confirm`} data-testid={`scout-confirm-row-${c.cnpj}`}>
+                    <td colSpan={7}>
+                      <DecisionConfirm
+                        key={pending.decision}
+                        testId="scout-row-confirm"
+                        {...scoutDecisionCopy(c, pending.decision)}
+                        onCancel={() => setPending(null)}
+                        onConfirm={(reason) =>
+                          pending.decision === "promote"
+                            ? createOpportunityFromRow(c, reason)
+                            : review(c, pending.decision, reason)
+                        }
+                      />
+                    </td>
+                  </tr>
+                ),
+              ])}
             </tbody>
           </table>
         </div>
@@ -1089,7 +1170,9 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
   const [notice, setNotice] = useState<string | null>(null);
   const [busyCompanyId, setBusyCompanyId] = useState<string | null>(null);
 
-  const pageData = useAsync(() => api.opportunities(filters), [JSON.stringify(filters)]);
+  const debouncedQ = useDebouncedValue(filters.q ?? "", 300);
+  const opportunityQuery = { ...filters, q: debouncedQ };
+  const pageData = useAsync(() => api.opportunities(opportunityQuery), [JSON.stringify(opportunityQuery)]);
   const d = pageData.data;
   const stageLabels = d?.stageLabels ?? {};
 

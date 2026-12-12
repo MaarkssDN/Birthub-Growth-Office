@@ -103,4 +103,68 @@ describe("Onda 13 / Fase 05 & 06 — Ficha Consolidada e Métricas do Piloto (G1
     expect(metrics.dataHonesty.simulated).toBe(true);
     expect(metrics.aiConsumption.mode).toBe("deterministic_g172_blocked");
   });
+
+  describe("consentimento individual do lead", () => {
+    async function dossierFor(
+      leads: Array<{ name: string; optIn?: boolean }>,
+      company: string,
+      onboardIndex = 0,
+    ) {
+      const { store, companies, opportunities, icpStore, offerCatalog } = setup();
+      const created = [];
+      for (const l of leads) {
+        created.push(
+          await store.createLead(
+            {
+              source: "website_form" as const,
+              name: l.name,
+              email: `${l.name.toLowerCase().replace(/\W+/g, ".")}@sintetico.interno`,
+              company,
+              synthetic: true,
+              provenance: { source: "formulario_web", at: new Date().toISOString(), legalBasis: "consentimento_lgpd" },
+              ...(l.optIn !== undefined
+                ? { consent: { channel: "email" as const, optIn: l.optIn, at: new Date().toISOString() } }
+                : {}),
+            },
+            "visitor:landing",
+          ),
+        );
+      }
+      const onboard = await onboardVoluntaryLead(
+        store,
+        created[onboardIndex]!.id,
+        "operator:growth",
+        { opportunities, companies, icpStore, offerCatalog },
+        { runMissionNow: false },
+      );
+      return buildConsolidatedDossier(store, onboard.opportunity.id, { opportunities, companies, icpStore, offerCatalog });
+    }
+
+    it("lead com opt-in aparece com consentimento", async () => {
+      const d = await dossierFor([{ name: "Ana Lima", optIn: true }], "Lima Consultoria");
+      expect(d.subject.consentGiven).toBe(true);
+      expect(d.subject.targetType).toBe("voluntary_lead");
+    });
+
+    it("lead sem opt-in não aparece com consentimento só por existir", async () => {
+      const d = await dossierFor([{ name: "Bruno Reis" }], "Reis Engenharia");
+      expect(d.subject.consentGiven).toBe(false);
+      expect(d.structuredQualification.facts.join(" ")).toContain("Sem consentimento individual");
+    });
+
+    it("lead com opt-in recusado fica sem consentimento", async () => {
+      const d = await dossierFor([{ name: "Carla Dias", optIn: false }], "Dias Logística");
+      expect(d.subject.consentGiven).toBe(false);
+    });
+
+    it("não empresta o consentimento de outra pessoa da mesma empresa", async () => {
+      const d = await dossierFor(
+        [{ name: "Diego Alves", optIn: true }, { name: "Elisa Alves" }],
+        "Alves Transportes",
+        1,
+      );
+      expect(d.subject.name).not.toBe("Diego Alves");
+      expect(d.subject.consentGiven).toBe(false);
+    });
+  });
 });

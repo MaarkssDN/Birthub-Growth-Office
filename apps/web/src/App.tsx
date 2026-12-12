@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAsync } from "./hooks";
 import { api, setAuthToken, type Approval, type AuditItem, type CatalogAgent, type EventItem, type SessionUser } from "./api";
 import { PublicPortalView, CaptureModal } from "./views";
@@ -10,7 +10,8 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { Sidebar } from "./components/layout/Sidebar";
 import { AppTopbar } from "./components/layout/AppTopbar";
 import { CommandPalette } from "./components/layout/CommandPalette";
-import type { TabId } from "./components/layout/navigation";
+import { findNavContext, type TabId } from "./components/layout/navigation";
+import { readTabRoute, writeTabRoute } from "./components/layout/tabRoute";
 import { KpiCard } from "./components/ui/KpiCard";
 import {
   EmptyState,
@@ -962,8 +963,15 @@ export default function App() {
 }
 
 function AppContent() {
-  const [tab, setTab] = useState<Tab>("dashboard");
-  const [pipelineOppId, setPipelineOppId] = useState<string | null>(null);
+  // Aba e oportunidade vêm da URL (#/aba). A aba pedida num link fica guardada até o login.
+  const [initialRoute] = useState(() => readTabRoute());
+  const requestedRoute = useRef(initialRoute);
+  const [tab, setTabState] = useState<Tab>(initialRoute?.tab ?? "dashboard");
+  const [pipelineOppId, setPipelineOppId] = useState<string | null>(initialRoute?.opportunityId ?? null);
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next);
+    writeTabRoute({ tab: next, opportunityId: null }, "push");
+  }, []);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [isCaptureModalOpen, setIsCaptureModalOpen] = useState(false);
@@ -989,8 +997,46 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (authChecked && !user && tab !== "capture") setTab("capture");
+    // Sem sessão, mostra o portal sem apagar a aba pedida no link (ela volta depois do login).
+    if (authChecked && !user && tab !== "capture") setTabState("capture");
   }, [user, authChecked, tab]);
+
+  useEffect(() => {
+    if (!user) return;
+    // Garante que a aba atual esteja na URL sem criar entrada extra no histórico.
+    writeTabRoute({ tab, opportunityId: tab === "pipeline" ? pipelineOppId : null }, "replace");
+  }, [user, tab, pipelineOppId]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const route = readTabRoute();
+      setTabState(route?.tab ?? "dashboard");
+      if (route?.opportunityId) setPipelineOppId(route.opportunityId);
+    };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("hashchange", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("hashchange", onPop);
+    };
+  }, []);
+
+  useEffect(() => {
+    const label = findNavContext(tab).item.label;
+    document.title = `${label} · Birthub Growth Office`;
+  }, [tab]);
+
+  const finishLogin = (u: SessionUser) => {
+    const wanted = requestedRoute.current;
+    requestedRoute.current = null;
+    setUser(u);
+    if (wanted && wanted.tab !== "capture") {
+      if (wanted.opportunityId) setPipelineOppId(wanted.opportunityId);
+      setTabState(wanted.tab);
+    } else {
+      setTab("dashboard");
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -1037,7 +1083,8 @@ function AppContent() {
 
   const openPipeline = (oppId?: string) => {
     if (oppId) setPipelineOppId(oppId);
-    setTab("pipeline");
+    setTabState("pipeline");
+    writeTabRoute({ tab: "pipeline", opportunityId: oppId ?? pipelineOppId }, "push");
   };
 
   // Portal público / Login (mantido intacto conforme DESIGN.md)
@@ -1070,10 +1117,7 @@ function AppContent() {
         <main>
           {authChecked ? (
             <PublicPortalView
-              onLogin={(u) => {
-                setUser(u);
-                setTab("dashboard");
-              }}
+              onLogin={finishLogin}
             />
           ) : (
             <LoadingState label="Verificando sessão…" variant="skeleton" />
@@ -1119,10 +1163,7 @@ function AppContent() {
 
           {tab === "capture" && (
             <PublicPortalView
-              onLogin={(u) => {
-                setUser(u);
-                setTab("dashboard");
-              }}
+              onLogin={finishLogin}
             />
           )}
           {tab === "dashboard" && <Dashboard onRunDemo={runDemo} running={running} />}

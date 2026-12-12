@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, setAuthToken, type CaptureInput, type SessionUser } from "./api";
+import { useFocusTrap } from "./components/ui/useFocusTrap";
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -155,10 +156,12 @@ export function CaptureModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const trapRef = useFocusTrap<HTMLDivElement>(isOpen);
   if (!isOpen) return null;
 
   return (
     <div
+      ref={trapRef}
       className="modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

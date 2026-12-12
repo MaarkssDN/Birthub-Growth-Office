@@ -116,7 +116,7 @@ vale o CSS e este arquivo deve ser corrigido.
 
 ## Overview
 
-**Creative North Star: "A sala de controle do supervisor"** (proposta, a confirmar com o dono do produto)
+**Creative North Star: "A sala de controle do supervisor"** (confirmada pelo Marcelo em 12/12/2026)
 
 O Growth Office é a mesa de onde uma pessoa acompanha muitos agentes trabalhando ao mesmo tempo. A
 interface se comporta como uma sala de controle à noite: fundo quase preto, poucas luzes acesas, e cada

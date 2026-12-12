@@ -21,7 +21,7 @@ Mesmo método e mesma lista de achados da Onda 01. Sem navegador: nenhuma tela v
 Antes: admin SaaS genérico, quatro dialetos visuais. Depois: um dialeto (tokens oficiais + `ov-*` +
 `legacy-views.css`), Aprovações no Hub com ação/destino/efeito e justificativa obrigatória, códigos de
 rastreio nos detalhes, ativos de N cadastrados no painel. A direção "sala de controle do supervisor" do
-DESIGN.md ainda é proposta, à espera do Marcelo.
+DESIGN.md foi confirmada pelo Marcelo em 12/12/2026.
 
 ## Situação dos 34 achados
 Resolvidos: 21 · Parciais: 6 · Abertos: 7

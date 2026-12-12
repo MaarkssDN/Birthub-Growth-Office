@@ -206,10 +206,8 @@ export function AiProvidersView() {
       <div className="panel panel-lead">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: "1.35rem", color: "var(--ink)" }}>
-              Central de Provedores de IA Real — Prioridade Gratuita
-            </h2>
-            <p style={{ margin: "0.4rem 0 0", color: "var(--ink-2)", fontSize: "0.88rem" }}>
+            <h2 style={{ margin: 0 }}>Provedores de IA, com prioridade para os gratuitos</h2>
+            <p style={{ margin: "0.4rem 0 0", color: "var(--ink-2)", fontSize: "13px" }}>
               Homologação multiprovedor com prioridade local (Ollama), provedores gratuitos (Groq, Gemini, OpenRouter :free, Cloudflare) e salvaguarda orçamentária de R$ 0.
             </p>
           </div>
@@ -222,7 +220,7 @@ export function AiProvidersView() {
 
         {/* Especificações de Hardware */}
         {registry?.hardware && (
-          <div style={{ marginTop: "1rem", padding: "0.75rem 1rem", background: "var(--surface-2)", borderRadius: "6px", display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.82rem", color: "var(--ink-2)" }}>
+          <div style={{ marginTop: "1rem", padding: "0.75rem 1rem", background: "var(--surface-2)", borderRadius: "8px", display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "13px", color: "var(--ink-2)" }}>
             <div><strong>CPU:</strong> {registry.hardware.cpu}</div>
             <div><strong>Memória RAM:</strong> {registry.hardware.ramGb} GB</div>
             <div><strong>GPU / Acelerador:</strong> {registry.hardware.gpu}</div>
@@ -231,7 +229,7 @@ export function AiProvidersView() {
         )}
 
         {feedback && (
-          <div style={{ marginTop: "0.75rem", padding: "0.5rem 0.75rem", background: "color-mix(in srgb, var(--cyan) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cyan) 40%, transparent)", borderRadius: "4px", color: "var(--brand-ink)", fontSize: "0.85rem" }}>
+          <div style={{ marginTop: "0.75rem", padding: "0.5rem 0.75rem", background: "color-mix(in srgb, var(--cyan) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cyan) 40%, transparent)", borderRadius: "8px", color: "var(--brand-ink)", fontSize: "13px" }}>
             {feedback}
           </div>
         )}
@@ -240,14 +238,14 @@ export function AiProvidersView() {
       {/* Grid de Provedores */}
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-          <h3 style={{ margin: 0, fontSize: "1.1rem" }}>Matriz de Provedores e Resiliência</h3>
-          <span style={{ fontSize: "0.8rem", color: "var(--ink-2)" }}>
+          <h3 style={{ margin: 0 }}>Matriz de Provedores e Resiliência</h3>
+          <span style={{ fontSize: "12px", color: "var(--ink-2)" }}>
             Ordem de prioridade determina a cadeia de fallback automático
           </span>
         </div>
 
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--line-strong)", textAlign: "left", color: "var(--ink-2)" }}>
                 <th style={{ padding: "0.6rem 0.5rem" }}>Prioridade</th>
@@ -286,7 +284,7 @@ export function AiProvidersView() {
                   </td>
                   <td style={{ padding: "0.6rem 0.5rem" }}>
                     <strong>{p.name}</strong>
-                    <div style={{ fontSize: "0.75rem", color: "var(--ink-2)" }}>ID: {p.id}</div>
+                    <div style={{ fontSize: "12px", color: "var(--ink-2)" }}>ID: {p.id}</div>
                   </td>
                   <td style={{ padding: "0.6rem 0.5rem" }}>
                     <span className={p.isLocal ? "badge cyan" : "badge dim"}>
@@ -294,7 +292,7 @@ export function AiProvidersView() {
                     </span>
                   </td>
                   <td style={{ padding: "0.6rem 0.5rem" }}>{getStatusBadge(p.status)}</td>
-                  <td style={{ padding: "0.6rem 0.5rem", fontFamily: "monospace", fontSize: "0.82rem" }}>
+                  <td style={{ padding: "0.6rem 0.5rem", fontFamily: "monospace", fontSize: "13px" }}>
                     {p.model}
                   </td>
                   <td style={{ padding: "0.6rem 0.5rem" }}>
@@ -302,7 +300,7 @@ export function AiProvidersView() {
                       {p.costTier === "free" ? "R$ 0 (Gratuito)" : "Tarifado (Bloqueado)"}
                     </span>
                   </td>
-                  <td style={{ padding: "0.6rem 0.5rem", fontSize: "0.8rem", color: "var(--ink-2)" }}>
+                  <td style={{ padding: "0.6rem 0.5rem", fontSize: "12px", color: "var(--ink-2)" }}>
                     {p.privacyTier === "local_confidential"
                       ? "Dados Locais Seguros"
                       : p.privacyTier === "synthetic_only"
@@ -312,7 +310,7 @@ export function AiProvidersView() {
                   <td style={{ padding: "0.6rem 0.5rem", textAlign: "right" }}>
                     <button
                       className="btn secondary"
-                      style={{ padding: "0.25rem 0.6rem", fontSize: "0.8rem" }}
+                      style={{ padding: "0.25rem 0.6rem", fontSize: "12px" }}
                       disabled={testingId === p.id}
                       onClick={() => handleTestProvider(p.id)}
                     >
@@ -327,7 +325,7 @@ export function AiProvidersView() {
 
         {/* Resultado do Teste */}
         {testResult && (
-          <div style={{ marginTop: "1rem", padding: "0.85rem", background: "var(--surface-2)", border: "1px solid var(--line-strong)", borderRadius: "6px" }}>
+          <div style={{ marginTop: "1rem", padding: "0.85rem", background: "var(--surface-2)", border: "1px solid var(--line-strong)", borderRadius: "8px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
               <strong>Resultado do Teste: {testResult.provider} ({testResult.model})</strong>
               <div style={{ display: "flex", gap: "0.5rem" }}>
@@ -338,12 +336,12 @@ export function AiProvidersView() {
               </div>
             </div>
             {testResult.error && (
-              <p style={{ margin: 0, color: "var(--danger-ink)", fontSize: "0.85rem" }}>
+              <p style={{ margin: 0, color: "var(--danger-ink)", fontSize: "13px" }}>
                 {testResult.error}
               </p>
             )}
             {testResult.output && (
-              <pre style={{ margin: "0.5rem 0 0", padding: "0.5rem", background: "var(--bg)", borderRadius: "4px", fontSize: "0.8rem", color: "var(--brand-ink)", overflowX: "auto" }}>
+              <pre style={{ margin: "0.5rem 0 0", padding: "0.5rem", background: "var(--bg)", borderRadius: "8px", fontSize: "12px", color: "var(--brand-ink)", overflowX: "auto" }}>
                 {testResult.output}
               </pre>
             )}
@@ -353,16 +351,16 @@ export function AiProvidersView() {
 
       {/* Sandbox de Diagnóstico Comercial Meridian */}
       <div className="panel">
-        <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.1rem" }}>
+        <h3 style={{ margin: "0 0 0.5rem" }}>
           Sandbox de Diagnóstico Comercial do Meridian
         </h3>
-        <p style={{ margin: "0 0 1rem", fontSize: "0.85rem", color: "var(--ink-2)" }}>
+        <p style={{ margin: "0 0 1rem", fontSize: "13px", color: "var(--ink-2)" }}>
           Execute um diagnóstico comercial real supervisionado contra a rubrica ICP e a guarda de claims aprovados.
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
           <div>
-            <label htmlFor="o14-nome-do-lead-empresa-alvo" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+            <label htmlFor="o14-nome-do-lead-empresa-alvo" style={{ display: "block", fontSize: "13px", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
               Nome do Lead / Empresa Alvo
             </label>
             <input id="o14-nome-do-lead-empresa-alvo"
@@ -375,7 +373,7 @@ export function AiProvidersView() {
           </div>
 
           <div>
-            <label htmlFor="o14-empresa-razao-social" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+            <label htmlFor="o14-empresa-razao-social" style={{ display: "block", fontSize: "13px", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
               Empresa / Razão Social
             </label>
             <input id="o14-empresa-razao-social"
@@ -388,7 +386,7 @@ export function AiProvidersView() {
           </div>
 
           <div>
-            <label htmlFor="o14-provedor-de-ia" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+            <label htmlFor="o14-provedor-de-ia" style={{ display: "block", fontSize: "13px", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
               Provedor de IA
             </label>
             <select id="o14-provedor-de-ia"
@@ -408,7 +406,7 @@ export function AiProvidersView() {
         </div>
 
         <div style={{ marginTop: "1rem" }}>
-          <label htmlFor="o14-sinais-de-interesse-contexto-do-negocio" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+          <label htmlFor="o14-sinais-de-interesse-contexto-do-negocio" style={{ display: "block", fontSize: "13px", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
             Sinais de Interesse / Contexto do Negócio
           </label>
           <textarea id="o14-sinais-de-interesse-contexto-do-negocio"
@@ -432,11 +430,11 @@ export function AiProvidersView() {
 
         {/* Resultado do Diagnóstico */}
         {diagResult && (
-          <div style={{ marginTop: "1.25rem", padding: "1rem", background: "var(--surface-2)", border: "1px solid var(--line-strong)", borderRadius: "6px" }}>
+          <div style={{ marginTop: "1.25rem", padding: "1rem", background: "var(--surface-2)", border: "1px solid var(--line-strong)", borderRadius: "8px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
               <div>
                 <h4 style={{ margin: 0, color: "var(--brand-ink)" }}>Diagnóstico Emitido</h4>
-                <div style={{ fontSize: "0.78rem", color: "var(--ink-2)", marginTop: "0.2rem" }}>
+                <div style={{ fontSize: "12px", color: "var(--ink-2)", marginTop: "0.2rem" }}>
                   Provedor: <strong>{diagResult.provider}</strong> | Modelo: <strong>{diagResult.model}</strong> | Latência: {diagResult.latencyMs ?? 0}ms
                 </div>
               </div>
@@ -449,7 +447,7 @@ export function AiProvidersView() {
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", fontSize: "0.88rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", fontSize: "13px" }}>
               <div>
                 <strong>Diagnóstico Comercial:</strong>
                 <p style={{ margin: "0.25rem 0", color: "var(--ink)" }}>{diagResult.diagnosis || diagResult.output}</p>
@@ -483,16 +481,16 @@ export function AiProvidersView() {
 
       {/* Sandbox de Tarefas dos Demais Agentes (Onda 15) */}
       <div className="panel">
-        <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.1rem" }}>
+        <h3 style={{ margin: "0 0 0.5rem" }}>
           Sandbox de Tarefas — Scout, Beacon, Relay, Pledge e Aegis
         </h3>
-        <p style={{ margin: "0 0 1rem", fontSize: "0.85rem", color: "var(--ink-2)" }}>
+        <p style={{ margin: "0 0 1rem", fontSize: "13px", color: "var(--ink-2)" }}>
           Inferência supervisionada com sanitize de PII, validação de schema e guarda anti-promoções.
           Resultados são registros para revisão humana — nenhuma ação externa é disparada.
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
           <div>
-            <label htmlFor="o14-agente" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>Agente</label>
+            <label htmlFor="o14-agente" style={{ display: "block", fontSize: "13px", color: "var(--ink-2)", marginBottom: "0.25rem" }}>Agente</label>
             <select id="o14-agente"
               className="input"
               style={{ width: "100%" }}
@@ -511,7 +509,7 @@ export function AiProvidersView() {
           </div>
         </div>
         <div style={{ marginTop: "1rem" }}>
-          <label htmlFor="o14-input-json-pii-e-removida-automaticament" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+          <label htmlFor="o14-input-json-pii-e-removida-automaticament" style={{ display: "block", fontSize: "13px", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
             Input (JSON — PII é removida automaticamente antes do modelo)
           </label>
           <textarea id="o14-input-json-pii-e-removida-automaticament"
@@ -529,9 +527,9 @@ export function AiProvidersView() {
         </div>
         {taskError && <p style={{ color: "var(--danger-ink)", marginTop: "0.75rem" }}>Erro: {taskError}</p>}
         {taskResult && (
-          <div style={{ marginTop: "1rem", padding: "1rem", background: "var(--surface-2)", border: "1px solid var(--line-strong)", borderRadius: "6px" }}>
+          <div style={{ marginTop: "1rem", padding: "1rem", background: "var(--surface-2)", border: "1px solid var(--line-strong)", borderRadius: "8px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.75rem" }}>
-              <div style={{ fontSize: "0.8rem", color: "var(--ink-2)" }}>
+              <div style={{ fontSize: "12px", color: "var(--ink-2)" }}>
                 {taskResult.agentId} · {taskResult.provider}/{taskResult.model} · {taskResult.latencyMs ?? 0}ms
               </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
@@ -540,14 +538,14 @@ export function AiProvidersView() {
               </div>
             </div>
             {taskResult.rejectedReason && (
-              <p style={{ color: "var(--danger-ink)", fontSize: "0.85rem" }}><strong>Guarda:</strong> {taskResult.rejectedReason}</p>
+              <p style={{ color: "var(--danger-ink)", fontSize: "13px" }}><strong>Guarda:</strong> {taskResult.rejectedReason}</p>
             )}
             {taskResult.parsed ? (
-              <pre style={{ fontSize: "0.78rem", color: "var(--ink)", overflowX: "auto", margin: 0 }}>
+              <pre style={{ fontSize: "12px", color: "var(--ink)", overflowX: "auto", margin: 0 }}>
                 {JSON.stringify(taskResult.parsed, null, 2)}
               </pre>
             ) : taskResult.output ? (
-              <p style={{ fontSize: "0.85rem", color: "var(--ink)", whiteSpace: "pre-wrap", margin: 0 }}>{taskResult.output}</p>
+              <p style={{ fontSize: "13px", color: "var(--ink)", whiteSpace: "pre-wrap", margin: 0 }}>{taskResult.output}</p>
             ) : null}
           </div>
         )}
@@ -555,18 +553,18 @@ export function AiProvidersView() {
 
       {/* Histórico e Auditoria de Inferências */}
       <div className="panel">
-        <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.1rem" }}>
+        <h3 style={{ margin: "0 0 0.5rem" }}>
           Histórico de Inferências e Auditoria Append-Only
         </h3>
-        <p style={{ margin: "0 0 1rem", fontSize: "0.85rem", color: "var(--ink-2)" }}>
+        <p style={{ margin: "0 0 1rem", fontSize: "13px", color: "var(--ink-2)" }}>
           Registro transparente de cada execução com carimbo de horário, modelo, tokens e modo de execução.
         </p>
 
         {history.length === 0 ? (
-          <p className="dim" style={{ fontSize: "0.88rem" }}>Nenhuma inferência registrada nesta sessão.</p>
+          <p className="dim" style={{ fontSize: "13px" }}>Nenhuma inferência registrada nesta sessão.</p>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--line-strong)", textAlign: "left", color: "var(--ink-2)" }}>
                   <th style={{ padding: "0.5rem" }}>Horário</th>

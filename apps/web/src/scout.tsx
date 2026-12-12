@@ -1124,7 +1124,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
     <div>
       {/* Resumo de etapas do funil */}
       <section className="card" style={{ marginBottom: 16 }}>
-        <h2>Pipeline Comercial Integrado — Do Scout ao Follow-up</h2>
+        <h2>Pipeline comercial, da empresa encontrada ao acompanhamento</h2>
         <p className="muted" style={{ fontSize: 13 }}>
           Acompanhe empresas aprovadas para prospecção, oportunidades ativas, qualificação SDR (Meridian), rascunhos outbound (Beacon), compromissos (Pledge) e aprovações humanas pendentes.
         </p>
@@ -1411,7 +1411,7 @@ export function CostsView() {
 
   return (
     <section className="card" data-testid="costs-view">
-      <h2>Custos de IA e Orçamento Operacional</h2>
+      <h2>Custos de IA e orçamento</h2>
 
       {(costs.error || tariffs.error) && (
         <div className="error-box" data-testid="costs-error-box">

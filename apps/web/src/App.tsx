@@ -836,7 +836,7 @@ function CatalogView() {
   const roleOf = (id: string) => personas.find((p) => p.id === id)?.role ?? "";
   return (
     <div>
-      <Section title={`Catálogo canônico — ${catalog.data?.meta.total ?? 29} personagens`}>
+      <Section title={`Catálogo de personas: ${catalog.data?.meta.total ?? 29} cadastradas`}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
           {(["all", "active", "pillar", "commercial", "channel", "supervision"] as const).map((f) => (
             <button
@@ -892,24 +892,36 @@ function TimelineView() {
   const events = useAsync(() => api.events());
   const audit = useAsync(() => api.audit());
   const [tab, setTab] = useState<"events" | "audit">("events");
+  const current = tab === "events" ? events : audit;
   return (
     <Section title="Trilha auditável">
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         <button
           className="btn secondary small"
+          aria-pressed={tab === "events"}
           onClick={() => setTab("events")}
-          style={tab === "events" ? { borderColor: "var(--cyan)", color: "var(--cyan)" } : {}}
+          style={tab === "events" ? { borderColor: "var(--cyan)", color: "var(--brand-ink)" } : {}}
         >
           Eventos
         </button>
         <button
           className="btn secondary small"
+          aria-pressed={tab === "audit"}
           onClick={() => setTab("audit")}
-          style={tab === "audit" ? { borderColor: "var(--cyan)", color: "var(--cyan)" } : {}}
+          style={tab === "audit" ? { borderColor: "var(--cyan)", color: "var(--brand-ink)" } : {}}
         >
           Auditoria
         </button>
       </div>
+      <OperationalStateContainer
+        loading={current.loading}
+        error={current.error}
+        isEmpty={(current.data ?? []).length === 0}
+        emptyTitle={tab === "events" ? "Nenhum evento registrado" : "Nenhum registro de auditoria"}
+        emptyDescription="Os registros aparecem aqui assim que os agentes ou as pessoas agirem."
+        onRetry={current.reload}
+        lastUpdated={current.lastUpdated}
+      >
       <div className="timeline">
         {tab === "events"
           ? (events.data ?? [])
@@ -936,6 +948,7 @@ function TimelineView() {
                 </div>
               ))}
       </div>
+      </OperationalStateContainer>
     </Section>
   );
 }

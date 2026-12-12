@@ -959,7 +959,7 @@ input::placeholder, textarea::placeholder {
 
 /* ---- Escritório 3D & Agent Cards (Preservados) ---- */
 .agent-card {
-  border-left: 4px solid var(--agent-color, var(--iris));
+  border-color: color-mix(in srgb, var(--agent-color, var(--iris)) 35%, var(--border-subtle));
   transition: transform 0.15s ease;
 }
 .agent-card:hover { transform: translateY(-2px); }

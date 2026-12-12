@@ -119,7 +119,7 @@ export function IcpView() {
     <div className="section icp-view">
       <div className="header-row">
         <div>
-          <h2>ICP Comercial Dinâmico & Versionado</h2>
+          <h2>Perfil de cliente ideal (ICP), com versões</h2>
           <p className="subtitle">
             Critérios configuráveis para qualificação de empresas pelo Scout e Meridian.
           </p>
@@ -223,7 +223,7 @@ export function IcpView() {
                   style={{
                     padding: "12px",
                     border: "1px solid var(--line-strong)",
-                    borderRadius: "6px",
+                    borderRadius: "8px",
                     marginBottom: "8px",
                     cursor: "pointer",
                     background: selectedProfile?.id === p.id ? "color-mix(in srgb, var(--cyan) 8%, transparent)" : "transparent",
@@ -427,13 +427,13 @@ export function IcpView() {
             <button className="btn" onClick={handleCompare}>Executar Comparação Heurística</button>
 
             {compResult && (
-              <div style={{ marginTop: "16px", padding: "12px", background: "var(--surface-2)", borderRadius: "6px" }}>
+              <div style={{ marginTop: "16px", padding: "12px", background: "var(--surface-2)", borderRadius: "8px" }}>
                 <h4>Resultado da Comparação</h4>
                 <p>Empresa de Teste: <strong>{compResult.company.razaoSocial}</strong> ({compResult.company.cnpj})</p>
                 <div style={{ display: "flex", gap: "20px", margin: "10px 0" }}>
                   <div className="card" style={{ flex: 1 }}>
                     <h5>{compResult.profileA.name} v{compResult.profileA.version}</h5>
-                    <div style={{ fontSize: "24px", color: "var(--cyan)" }}>{compResult.profileA.score}/100</div>
+                    <div style={{ fontSize: "24px", color: "var(--brand-ink)" }}>{compResult.profileA.score}/100</div>
                   </div>
                   <div className="card" style={{ flex: 1 }}>
                     <h5>{compResult.profileB.name} v{compResult.profileB.version}</h5>
@@ -528,7 +528,7 @@ export function CommunicationView() {
     <div className="section communication-view">
       <div className="header-row">
         <div>
-          <h2>Central de Comunicação Supervisionada & Sandbox</h2>
+          <h2>Comunicação supervisionada, sem envio real</h2>
           <p className="subtitle">
             Gestão de abordagens personalizadas e ambiente isolado de testes de envio.
           </p>
@@ -574,7 +574,7 @@ export function CommunicationView() {
                   style={{
                     padding: "12px",
                     border: "1px solid var(--line-strong)",
-                    borderRadius: "6px",
+                    borderRadius: "8px",
                     marginBottom: "8px",
                     cursor: "pointer",
                     background: selectedDraft?.id === d.id ? "color-mix(in srgb, var(--cyan) 8%, transparent)" : "transparent",
@@ -606,7 +606,7 @@ export function CommunicationView() {
               </span>
             </div>
 
-            <div style={{ margin: "12px 0", padding: "12px", background: "var(--surface-2)", borderRadius: "6px", fontFamily: "var(--font-mono)", fontSize: "12px", whiteSpace: "pre-wrap" }}>
+            <div style={{ margin: "12px 0", padding: "12px", background: "var(--surface-2)", borderRadius: "8px", fontFamily: "var(--font-mono)", fontSize: "12px", whiteSpace: "pre-wrap" }}>
               {selectedDraft.text}
             </div>
 
@@ -641,7 +641,7 @@ export function CommunicationView() {
             </div>
 
             {simulationResult && (
-              <div style={{ marginTop: "14px", padding: "10px", background: "color-mix(in srgb, var(--cyan) 6%, var(--surface))", border: "1px solid var(--cyan)", borderRadius: "6px" }}>
+              <div style={{ marginTop: "14px", padding: "10px", background: "color-mix(in srgb, var(--cyan) 6%, var(--surface))", border: "1px solid var(--cyan)", borderRadius: "8px" }}>
                 <strong>Resultado da Simulação:</strong>
                 <div style={{ fontSize: "12px", marginTop: "4px" }}>
                   Status: <code>{simulationResult.dispatch.status}</code> | Idempotente: <code>{String(simulationResult.duplicated)}</code>
@@ -770,7 +770,7 @@ export function OfferCatalogView() {
     <div className="section offer-view">
       <div className="header-row">
         <div>
-          <h2>Governança da Oferta Comercial (Birthub 360°)</h2>
+          <h2>Oferta comercial e alegações com evidência</h2>
           <p className="subtitle">
             Base oficial de alegações, funcionalidades e diferenciais aprovados para uso pelo Beacon e Meridian.
           </p>

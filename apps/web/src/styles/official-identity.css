@@ -917,3 +917,9 @@ code, .mono, .font-mono {
   font-size: 10px;
   line-height: 16px;
 }
+
+/* Onda 05 (polish): foco visível de reserva para tudo que recebe foco e não tem anel próprio. */
+:where(a, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

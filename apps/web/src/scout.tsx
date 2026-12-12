@@ -182,7 +182,7 @@ function Dossier({
           </button>
         </div>
 
-        <div style={{ borderTop: "1px dashed #33333f", paddingTop: 10, display: "grid", gap: 8 }}>
+        <div style={{ borderTop: "1px dashed var(--line-strong)", paddingTop: 10, display: "grid", gap: 8 }}>
           <label className="muted" style={{ fontSize: 12 }}>
             Justificativa comercial para promover ao Pipeline (nenhum contato pessoal fictício será criado):
           </label>

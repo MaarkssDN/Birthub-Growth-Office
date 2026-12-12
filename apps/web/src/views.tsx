@@ -659,7 +659,7 @@ export function PublicPortalView({
 
         <div className="agents-showcase-grid">
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(0, 212, 255, 0.12)", color: "#00D4FF" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(0, 212, 255, 0.12)", color: "var(--title-1)" }}>
               🔍
             </div>
             <div className="agent-info">
@@ -670,7 +670,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(139, 125, 255, 0.12)", color: "#8B7DFF" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(139, 125, 255, 0.12)", color: "var(--title-2)" }}>
               ⚖️
             </div>
             <div className="agent-info">
@@ -681,7 +681,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(255, 193, 7, 0.12)", color: "#FFC107" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(255, 193, 7, 0.12)", color: "var(--title-3)" }}>
               📢
             </div>
             <div className="agent-info">
@@ -692,7 +692,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(16, 185, 129, 0.12)", color: "#10B981" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(16, 185, 129, 0.12)", color: "var(--emerald-ink)" }}>
               🔄
             </div>
             <div className="agent-info">
@@ -703,7 +703,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(255, 45, 155, 0.12)", color: "#FF2D9B" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(255, 45, 155, 0.12)", color: "var(--magenta-ink)" }}>
               📅
             </div>
             <div className="agent-info">
@@ -714,7 +714,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(56, 189, 248, 0.12)", color: "#38BDF8" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(56, 189, 248, 0.12)", color: "var(--title-4)" }}>
               🛡️
             </div>
             <div className="agent-info">

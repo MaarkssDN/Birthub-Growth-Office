@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
-import { AgentAvatar, type AgentColors } from "./characters";
+import { AgentAvatar, useReducedMotion, type AgentColors } from "./characters";
 import type { AgentVisual } from "./useOfficeEvents";
 import type { VisualState } from "@bgo/contracts";
 
@@ -125,7 +125,12 @@ function Core({ selectedMission }: { selectedMission: string | undefined }) {
 
 function useRefSpin() {
   const ref = useRef<THREE.Group>(null);
+  const reduced = useReducedMotion();
   useFrame(({ clock }) => {
+    if (ref.current && reduced) {
+      ref.current.position.y = 1.6;
+      return;
+    }
     if (ref.current) {
       ref.current.rotation.y = clock.getElapsedTime() * 0.6;
       ref.current.position.y = 1.6 + Math.sin(clock.getElapsedTime() * 1.4) * 0.12;

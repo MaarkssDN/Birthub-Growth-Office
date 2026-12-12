@@ -517,8 +517,11 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     }
     const parsed = ApprovalDecisionInput.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
-    if (parsed.data.decision === "rejected" && !parsed.data.reason) {
-      return reply.code(400).send({ error: "rejeição exige motivo" });
+    // Aprovar ou rejeitar exige a justificativa escrita por quem decide.
+    if (!parsed.data.reason?.trim()) {
+      return reply.code(400).send({
+        error: parsed.data.decision === "rejected" ? "rejeição exige motivo" : "justificativa obrigatória: informe o motivo da decisão",
+      });
     }
     try {
       const result = await decideApproval(
@@ -542,8 +545,11 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     }
     const parsed = ApprovalDecisionInput.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
-    if (parsed.data.decision === "rejected" && !parsed.data.reason) {
-      return reply.code(400).send({ error: "rejeição exige motivo" });
+    // Aprovar ou rejeitar exige a justificativa escrita por quem decide.
+    if (!parsed.data.reason?.trim()) {
+      return reply.code(400).send({
+        error: parsed.data.decision === "rejected" ? "rejeição exige motivo" : "justificativa obrigatória: informe o motivo da decisão",
+      });
     }
     try {
       const result = await decideApproval(
@@ -1047,6 +1053,10 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     if (body.decision !== "approved" && body.decision !== "rejected") {
       return reply.code(400).send({ error: "decision deve ser 'approved' ou 'rejected'" });
     }
+    const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+    if (!reason) {
+      return reply.code(400).send({ error: "justificativa obrigatória: informe o motivo da decisão" });
+    }
     const opp = await opportunities.getOpportunity(id);
     if (!opp) return reply.code(404).send({ error: "oportunidade não encontrada" });
 
@@ -1080,7 +1090,7 @@ export function buildApp(ctx: AppContext): FastifyInstance {
       approval.id,
       body.decision,
       act.id,
-      body.reason ?? (body.decision === "approved" ? "Preparação de dossiê comercial homologada" : "Preparação rejeitada"),
+      reason,
       { opportunities, companies, icpStore, offerCatalog },
     );
 
@@ -1394,12 +1404,16 @@ export function buildApp(ctx: AppContext): FastifyInstance {
     if (decision !== "approved" && decision !== "rejected" && decision !== "archived") {
       return reply.code(400).send({ error: "decision deve ser approved|rejected|archived" });
     }
-    const reason = typeof body.reason === "string" ? body.reason.slice(0, 500) : undefined;
+    // A decisão humana exige justificativa escrita por quem decide; nada é preenchido automaticamente.
+    const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+    if (!reason) {
+      return reply.code(400).send({ error: "justificativa obrigatória: informe o motivo da decisão" });
+    }
     const correlationId = randomUUID();
     try {
       const company = await companies.reviewCompany(id, decision as CompanyReviewDecision, act.id, reason);
       await audit(act.id, `scout.company.${decision}`, "Company", id, correlationId, "allowed", {
-        cnpj: company.cnpj, score: company.score, ...(reason !== undefined ? { reason } : {}),
+        cnpj: company.cnpj, score: company.score, reason,
       });
       publish("scout.company.reviewed.v1", correlationId, {
         companyId: id, cnpj: company.cnpj, decision, score: company.score,
@@ -1426,10 +1440,11 @@ export function buildApp(ctx: AppContext): FastifyInstance {
       return reply.code(403).send({ error: "role insuficiente para criar oportunidade comercial" });
     }
 
-    const justification =
-      typeof body.justification === "string" && body.justification.trim()
-        ? body.justification.trim().slice(0, 500)
-        : "Promoção autorizada da Central Scout para o Pipeline Comercial";
+    // A justificativa é escrita por quem decide; nada é preenchido automaticamente.
+    const justification = typeof body.justification === "string" ? body.justification.trim().slice(0, 500) : "";
+    if (!justification) {
+      return reply.code(400).send({ error: "justificativa obrigatória: informe por que esta empresa vira oportunidade" });
+    }
     const requireApproval = body.requireApproval === true;
 
     if (requireApproval) {

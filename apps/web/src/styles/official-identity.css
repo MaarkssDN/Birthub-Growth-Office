@@ -179,6 +179,29 @@ html.dark {
   --info: #3B82F6;
   --on-brand: #0D0D0D;
 
+  /* Tinta de estado: cor de texto legível (AA) para estados sobre a superfície */
+  --brand-ink: #00D4FF;
+  --ok-ink: #4ADE80;
+  --warn-ink: #FFC107;
+  --danger-ink: #F87171;
+  --info-ink: #A59BFF;
+  /* Onda 02 colorize: titulos e subtitulos por tema (neon no escuro, variantes AA no claro). */
+  --title-1: #00D4FF;
+  --title-2: #8B7DFF;
+  --title-3: #FFC107;
+  --title-4: #38BDF8;
+  --magenta-ink: #FF2D9B;
+  --emerald-ink: #10B981;
+  --sub-cyan: #7DD3FC;
+  --sub-iris: #A5B4FC;
+  --sub-gold: #FDE68A;
+  --sub-magenta: #F472B6;
+  --sub-emerald: #6EE7B7;
+  --topbar-bg: rgba(14, 17, 27, 0.88);
+  --on-neon: #0D0D0D;
+  --on-iris: #0D0D0D;
+  --on-danger: #0D0D0D;
+
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.65);
   --focus-ring: 2px solid #00D4FF;
@@ -223,6 +246,27 @@ html.light {
   --critical: #DC2626;
   --info: #2563EB;
   --on-brand: #F8FAFC;
+
+  /* Tinta de estado no tema claro: variantes escurecidas (≥ 4.5:1 sobre #FFFFFF e #F4F7FB) */
+  --brand-ink: #0369A1;
+  --ok-ink: #166534;
+  --warn-ink: #92400E;
+  --danger-ink: #B91C1C;
+  --info-ink: #6D28D9;
+  --title-1: #0369A1;
+  --title-2: #6D28D9;
+  --title-3: #92400E;
+  --title-4: #0E7490;
+  --magenta-ink: #BE185D;
+  --emerald-ink: #047857;
+  --sub-cyan: #075985;
+  --sub-iris: #4338CA;
+  --sub-gold: #854D0E;
+  --sub-magenta: #9D174D;
+  --sub-emerald: #065F46;
+  --topbar-bg: rgba(255, 255, 255, 0.9);
+  --on-iris: #FFFFFF;
+  --on-danger: #FFFFFF;
 
   --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.06);
   --shadow-elevated: 0 14px 32px rgba(15, 23, 42, 0.12);
@@ -846,4 +890,36 @@ code, .mono, .font-mono {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Contador de pendências na navegação (ex.: Central de Aprovações). */
+.sidebar-nav-card { position: relative; }
+.sidebar-count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--gold);
+  color: var(--on-neon, #0D0D0D);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-count.is-compact {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+/* Onda 05 (polish): foco visível de reserva para tudo que recebe foco e não tem anel próprio. */
+:where(a, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }

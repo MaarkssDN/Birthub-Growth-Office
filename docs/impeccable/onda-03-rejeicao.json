@@ -1,0 +1,65 @@
+{
+  "steps": [
+    {
+      "demoRunStatus": 200
+    },
+    {
+      "navLabel": "Central de Aprovações, 4 pendentes"
+    },
+    {
+      "navCountBadge": "4"
+    },
+    {
+      "navGroup": "Hub Central"
+    },
+    {
+      "sectionTitle": "Central de Aprovações"
+    },
+    {
+      "pendingCountText": "4 decisões pendentes"
+    },
+    {
+      "firstRowText": "Revisão de RascunhoRascunho def82bf3Códigosação: draft.reviewescopo: draft:def82bf3-a19e-487a-885d-4a4b836b7de5missão: a68e3b33-2dd6-46a5-b288-6e3588463580agent:beacon12/12/2026, 05:31:54Revisão human"
+    },
+    {
+      "approveBtnLabel": "Rejeitar…"
+    },
+    {
+      "confirmFacts": [
+        "Ação proposta: Revisão de Rascunho",
+        "Destino: Rascunho def82bf3",
+        "Efeito esperado: A proposta é recusada e nada muda. A justificativa fica registrada na trilha."
+      ]
+    },
+    {
+      "confirmDisabledBeforeText": true
+    },
+    {
+      "textareaFocused": true
+    },
+    {
+      "textareaHasLabel": true
+    },
+    {
+      "textareaInitialValue": ""
+    },
+    {
+      "confirmDisabledAfterText": false
+    },
+    {
+      "apiStatusAfter": "rejected"
+    },
+    {
+      "apiDecidedReasonMatchesTyped": true
+    },
+    {
+      "apiDecidedBy": "user:approver_1"
+    },
+    {
+      "noticeText": "Rejeição registrada na Central de Aprovações com a sua justificativa. Nenhum envio externo realizado."
+    },
+    {
+      "navCountAfter": "Central de Aprovações, 3 pendentes"
+    }
+  ]
+}

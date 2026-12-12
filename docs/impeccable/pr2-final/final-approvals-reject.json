@@ -1,0 +1,65 @@
+{
+  "steps": [
+    {
+      "demoRunStatus": 200
+    },
+    {
+      "navLabel": "Central de Aprovações, 1 pendente"
+    },
+    {
+      "navCountBadge": "1"
+    },
+    {
+      "navGroup": "Hub Central"
+    },
+    {
+      "sectionTitle": "Central de Aprovações"
+    },
+    {
+      "pendingCountText": "1 decisão pendente"
+    },
+    {
+      "firstRowText": "Revisão de RascunhoRascunho dae61045Códigosação: draft.reviewescopo: draft:dae61045-3f72-4dfd-9b89-30caf6838d8dmissão: 05fb6033-17f2-4461-956d-17ccd1127d68agent:beacon12/12/2026, 19:45:23Revisão human"
+    },
+    {
+      "approveBtnLabel": "Rejeitar…"
+    },
+    {
+      "confirmFacts": [
+        "Ação proposta: Revisão de Rascunho",
+        "Destino: Rascunho dae61045",
+        "Efeito esperado: A proposta é recusada e nada muda. A justificativa fica registrada na trilha."
+      ]
+    },
+    {
+      "confirmDisabledBeforeText": true
+    },
+    {
+      "textareaFocused": true
+    },
+    {
+      "textareaHasLabel": true
+    },
+    {
+      "textareaInitialValue": ""
+    },
+    {
+      "confirmDisabledAfterText": false
+    },
+    {
+      "apiStatusAfter": "rejected"
+    },
+    {
+      "apiDecidedReasonMatchesTyped": true
+    },
+    {
+      "apiDecidedBy": "user:approver_1"
+    },
+    {
+      "noticeText": "Rejeição registrada na Central de Aprovações com a sua justificativa. Nenhum envio externo realizado."
+    },
+    {
+      "navCountAfter": "Central de Aprovações"
+    }
+  ]
+}

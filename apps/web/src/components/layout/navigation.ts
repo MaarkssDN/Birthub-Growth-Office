@@ -66,15 +66,21 @@ export const NAV_MODULES: NavModuleGroup[] = [
         icon: (p) => createElement(IconDashboard, p),
       },
       {
+        id: "approvals",
+        label: "Central de Aprovações",
+        description: "Decisões humanas sobre o que os agentes propõem",
+        icon: (p) => createElement(IconShield, p),
+      },
+      {
         id: "pilot_metrics",
         label: "Métricas Piloto",
-        description: "Indicadores de piloto e telemetria comercial",
+        description: "Funil e qualidade do piloto supervisionado",
         icon: (p) => createElement(IconTarget, p),
       },
       {
         id: "readiness",
         label: "Prontidão Comercial",
-        description: "Checklist de prontidão e gates de operação",
+        description: "O que já pode ir para abordagem e o que falta",
         icon: (p) => createElement(IconShield, p),
       },
     ],
@@ -106,7 +112,7 @@ export const NAV_MODULES: NavModuleGroup[] = [
       {
         id: "dossier",
         label: "Ficha Consolidada",
-        description: "Dossiê 360° unificado de contas e sinais",
+        description: "Tudo sobre uma oportunidade em uma tela",
         icon: (p) => createElement(IconDocument, p),
       },
     ],
@@ -126,13 +132,13 @@ export const NAV_MODULES: NavModuleGroup[] = [
       {
         id: "offers",
         label: "Oferta Comercial",
-        description: "Catálogo de ofertas e claims validados",
+        description: "Ofertas e alegações com evidência",
         icon: (p) => createElement(IconDocument, p),
       },
       {
         id: "communication",
         label: "Comunicação",
-        description: "Sandbox de rascunhos outbound (sem envio real)",
+        description: "Rascunhos de mensagens, sem envio real",
         icon: (p) => createElement(IconMessage, p),
       },
     ],
@@ -145,32 +151,32 @@ export const NAV_MODULES: NavModuleGroup[] = [
     items: [
       {
         id: "agents",
-        label: "Agentes (6)",
+        label: "Agentes ativos",
         description: "Equipe ativa e níveis de autonomia",
         icon: (p) => createElement(IconSpark, p),
       },
       {
         id: "missions",
         label: "Missões",
-        description: "Execuções orquestradas e runs por agente",
+        description: "Execuções de cada agente e seus resultados",
         icon: (p) => createElement(IconTarget, p),
       },
       {
         id: "catalog",
-        label: "Catálogo 29",
+        label: "Catálogo de personas",
         description: "Catálogo canônico das 29 personas",
         icon: (p) => createElement(IconUsers, p),
       },
       {
         id: "ai_providers",
         label: "Provedores IA",
-        description: "Roteamento de modelos e provedores locais/cloud",
+        description: "Modelos locais e na nuvem, em ordem de prioridade",
         icon: (p) => createElement(IconSpark, p),
       },
       {
         id: "costs",
         label: "Custos IA",
-        description: "Ledger de consumo e orçamento de tokens",
+        description: "Consumo e orçamento de tokens",
         icon: (p) => createElement(IconCoins, p),
       },
     ],
@@ -182,15 +188,9 @@ export const NAV_MODULES: NavModuleGroup[] = [
     accent: "cyan",
     items: [
       {
-        id: "approvals",
-        label: "Aprovações",
-        description: "Supervisão humana L0–L3 e decisões",
-        icon: (p) => createElement(IconShield, p),
-      },
-      {
         id: "timeline",
-        label: "Timeline",
-        description: "Trilha auditável de eventos e auditoria",
+        label: "Trilha auditável",
+        description: "Eventos e decisões registrados, com quem agiu e o resultado",
         icon: (p) => createElement(IconClock, p),
       },
       {

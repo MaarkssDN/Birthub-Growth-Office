@@ -1,6 +1,19 @@
 import { useState } from "react";
-import { useAsync } from "./hooks";
+import { useAsync, useDebouncedValue } from "./hooks";
 import { api, type OpportunityRecord, type ScoutCompany } from "./api";
+import { SimulationBadge } from "./components/ui/StateBadge";
+import { statusLabel } from "./components/ui/statusLabel";
+import { DecisionConfirm, type DecisionFact } from "./components/ui/DecisionConfirm";
+
+/** Códigos de entrega ficam fora do rótulo principal, mas acessíveis para rastreabilidade. */
+function TraceLine({ codes }: { codes: string }) {
+  return (
+    <details className="ov-trace ov-trace-compact">
+      <summary>Rastreabilidade</summary>
+      <span className="mono tiny">{codes}</span>
+    </details>
+  );
+}
 
 const REVIEW_LABEL: Record<string, string> = {
   pending: "pendente",
@@ -37,6 +50,68 @@ const PRIORITY_BADGE: Record<string, string> = {
   critical: "magenta",
 };
 
+type ScoutDecision = "approved" | "rejected" | "archived" | "promote";
+
+/** O que cada decisão da Central Scout faz, para a confirmação antes de registrar. */
+function scoutDecisionCopy(
+  c: Pick<ScoutCompany, "razaoSocial" | "cnpj" | "score">,
+  decision: ScoutDecision,
+  requireApproval = false,
+): { title: string; facts: DecisionFact[]; confirmLabel: string; danger: boolean } {
+  const destino = `${c.razaoSocial} (CNPJ ${c.cnpj})`;
+  switch (decision) {
+    case "approved":
+      return {
+        title: "Aprovar a empresa?",
+        confirmLabel: "Confirmar aprovação",
+        danger: false,
+        facts: [
+          { label: "Ação", value: "Aprovar a empresa na Central Scout" },
+          { label: "Destino", value: destino },
+          { label: "Efeito esperado", value: "A empresa fica liberada para virar oportunidade comercial. Nenhum contato é feito." },
+        ],
+      };
+    case "rejected":
+      return {
+        title: "Rejeitar a empresa?",
+        confirmLabel: "Confirmar rejeição",
+        danger: true,
+        facts: [
+          { label: "Ação", value: "Rejeitar a empresa na Central Scout" },
+          { label: "Destino", value: destino },
+          { label: "Efeito esperado", value: "A empresa não segue para prospecção e não pode virar oportunidade." },
+        ],
+      };
+    case "archived":
+      return {
+        title: "Arquivar a empresa?",
+        confirmLabel: "Confirmar arquivamento",
+        danger: false,
+        facts: [
+          { label: "Ação", value: "Arquivar a empresa" },
+          { label: "Destino", value: destino },
+          { label: "Efeito esperado", value: "A empresa sai da fila de revisão, sem decisão sobre a aderência." },
+        ],
+      };
+    case "promote":
+      return {
+        title: "Criar oportunidade comercial?",
+        confirmLabel: requireApproval ? "Enviar para aprovação" : "Confirmar criação",
+        danger: false,
+        facts: [
+          { label: "Ação", value: "Criar oportunidade comercial a partir da empresa" },
+          { label: "Destino", value: `Pipeline comercial · ${destino}` },
+          {
+            label: "Efeito esperado",
+            value: requireApproval
+              ? "O pedido vai para a Central de Aprovações. A oportunidade só é criada depois da aprovação."
+              : `A oportunidade entra no primeiro estágio do Pipeline com score ${c.score}/100. Nenhum contato pessoal é criado.`,
+          },
+        ],
+      };
+  }
+}
+
 const SAMPLE_SCOUT_CSV = [
   "cnpj,razao_social,nome_fantasia,cnae,porte,situacao,municipio,uf",
   "11.222.333/0001-81,ALFA SISTEMAS B2B LTDA,Alfa Cloud,6201-5/01,MEDIO,ATIVA,Sao Paulo,SP",
@@ -56,33 +131,30 @@ function Dossier({
   onOpenPipeline?: (opportunityId?: string) => void;
 }) {
   const detail = useAsync(() => api.scoutCompany(company.id), [company.id]);
-  const [justification, setJustification] = useState(
-    "Aderência confirmada ao ICP na Central Scout — promover para prospecção comercial supervisionada",
-  );
   const [requireApproval, setRequireApproval] = useState(false);
-  const [reviewReason, setReviewReason] = useState("");
+  const [pendingDecision, setPendingDecision] = useState<ScoutDecision | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const d = detail.data?.company ?? company;
   const opp = detail.data?.opportunity ?? null;
 
-  const doReview = async (decision: "approved" | "rejected" | "archived") => {
+  // Os erros sobem para a confirmação, que os mostra sem fechar o painel.
+  const doReview = async (decision: "approved" | "rejected" | "archived", reason: string) => {
     setBusy(true);
     setStatusMsg(null);
     try {
-      await api.scoutReview(d.id, decision, reviewReason.trim() || undefined);
-      setStatusMsg(`Revisão registrada: ${REVIEW_LABEL[decision]}.`);
+      await api.scoutReview(d.id, decision, reason);
+      setStatusMsg(`Revisão registrada: ${REVIEW_LABEL[decision]}, com a sua justificativa na trilha.`);
+      setPendingDecision(null);
       detail.reload();
       onReviewed();
-    } catch (e) {
-      setStatusMsg(`Erro ao revisar: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const doPromote = async () => {
+  const doPromote = async (justification: string) => {
     setBusy(true);
     setStatusMsg(null);
     try {
@@ -90,6 +162,7 @@ function Dossier({
         justification,
         requireApproval,
       });
+      setPendingDecision(null);
       if (r.queuedForApproval) {
         setStatusMsg(
           `Promoção enviada para a Central de Aprovações (ID ${r.approval?.id.slice(0, 10)}…).`,
@@ -105,8 +178,6 @@ function Dossier({
       }
       detail.reload();
       onReviewed();
-    } catch (e) {
-      setStatusMsg(`Erro ao criar oportunidade: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -160,38 +231,36 @@ function Dossier({
       </div>
 
       <div className="card" style={{ background: "var(--surface-alt)", marginBottom: 12 }}>
-        <h4>Revisão e Promoção para Oportunidade Comercial (G116 / Onda 11)</h4>
+        <h4>Revisão e promoção para oportunidade comercial</h4>
+        <TraceLine codes="G116 · Onda 11" />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
           <span>
             Status atual: <span className={`badge ${REVIEW_BADGE[d.reviewStatus] ?? "dim"}`}>{REVIEW_LABEL[d.reviewStatus]}</span>
           </span>
-          <input
-            placeholder="Observação / motivo da revisão"
-            value={reviewReason}
-            onChange={(e) => setReviewReason(e.target.value)}
-            style={{ flex: 1, minWidth: 180 }}
-          />
-          <button className="btn small" disabled={busy} onClick={() => doReview("approved")}>
-            aprovar empresa
+          <button className="btn small" disabled={busy} onClick={() => setPendingDecision("approved")}>
+            Aprovar empresa
           </button>
-          <button className="btn secondary small" disabled={busy} onClick={() => doReview("rejected")}>
-            rejeitar
+          <button className="btn secondary small" disabled={busy} onClick={() => setPendingDecision("rejected")}>
+            Rejeitar
           </button>
-          <button className="btn secondary small" disabled={busy} onClick={() => doReview("archived")}>
-            arquivar
+          <button className="btn secondary small" disabled={busy} onClick={() => setPendingDecision("archived")}>
+            Arquivar
           </button>
         </div>
-
-        <div style={{ borderTop: "1px dashed #33333f", paddingTop: 10, display: "grid", gap: 8 }}>
-          <label className="muted" style={{ fontSize: 12 }}>
-            Justificativa comercial para promover ao Pipeline (nenhum contato pessoal fictício será criado):
-          </label>
-          <input
-            data-testid="dossier-opportunity-justification"
-            value={justification}
-            onChange={(e) => setJustification(e.target.value)}
-            placeholder="Justificativa comercial auditável"
+        {pendingDecision && pendingDecision !== "promote" && (
+          <DecisionConfirm
+            key={pendingDecision}
+            testId="dossier-review-confirm"
+            {...scoutDecisionCopy(d, pendingDecision)}
+            onCancel={() => setPendingDecision(null)}
+            onConfirm={(reason) => doReview(pendingDecision, reason)}
           />
+        )}
+
+        <div style={{ borderTop: "1px dashed var(--line-strong)", paddingTop: 10, display: "grid", gap: 8 }}>
+          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+            Promover ao Pipeline pede a sua justificativa. Nenhum contato pessoal fictício é criado.
+          </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
               <input
@@ -205,7 +274,7 @@ function Dossier({
               className="btn"
               data-testid="dossier-create-opportunity"
               disabled={busy || d.reviewStatus !== "approved"}
-              onClick={doPromote}
+              onClick={() => setPendingDecision("promote")}
             >
               Criar oportunidade comercial
             </button>
@@ -222,6 +291,15 @@ function Dossier({
               </>
             )}
           </div>
+          {pendingDecision === "promote" && (
+            <DecisionConfirm
+              key={`promote-${requireApproval}`}
+              testId="dossier-promote-confirm"
+              {...scoutDecisionCopy(d, "promote", requireApproval)}
+              onCancel={() => setPendingDecision(null)}
+              onConfirm={doPromote}
+            />
+          )}
           {d.reviewStatus !== "approved" && (
             <p className="muted" style={{ fontSize: 12, margin: 0 }}>
               ⚠️ Regra de governança: uma empresa importada não é automaticamente um lead ou oportunidade. Aprove a empresa primeiro para liberar a criação de oportunidade comercial.
@@ -285,7 +363,11 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
   const [selected, setSelected] = useState<ScoutCompany | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const companies = useAsync(() => api.scoutCompanies(filters), [JSON.stringify(filters)]);
+  const [pending, setPending] = useState<{ company: ScoutCompany; decision: ScoutDecision } | null>(null);
+  // A busca por texto espera a pessoa parar de digitar; os demais filtros valem na hora.
+  const debouncedQ = useDebouncedValue(filters.q ?? "", 300);
+  const companyQuery = { ...filters, q: debouncedQ };
+  const companies = useAsync(() => api.scoutCompanies(companyQuery), [JSON.stringify(companyQuery)]);
   const batches = useAsync(() => api.scoutImports());
 
   const doImport = async () => {
@@ -303,31 +385,27 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
     }
   };
 
-  const review = async (c: ScoutCompany, decision: "approved" | "rejected" | "archived") => {
+  // Decisões da tabela passam pela mesma confirmação do dossiê: ação, destino, efeito e
+  // justificativa escrita pela pessoa. Erros sobem para o formulário de confirmação.
+  const review = async (c: ScoutCompany, decision: "approved" | "rejected" | "archived", reason: string) => {
     setBusyId(c.id);
     setNotice(null);
     try {
-      const reason =
-        decision === "approved"
-          ? "Aprovada na Central Scout para prospecção comercial"
-          : "Rejeitada na triagem cadastral da Central Scout";
       await api.scoutReview(c.id, decision, reason);
-      setNotice(`Empresa ${c.razaoSocial} marcada como ${REVIEW_LABEL[decision]} — registrado na auditoria.`);
+      setNotice(`Empresa ${c.razaoSocial} marcada como ${REVIEW_LABEL[decision]}, com a sua justificativa registrada na auditoria.`);
+      setPending(null);
       companies.reload();
-    } catch (e) {
-      setNotice(`Erro: ${(e as Error).message}`);
     } finally {
       setBusyId(null);
     }
   };
 
-  const createOpportunityFromRow = async (c: ScoutCompany) => {
+  const createOpportunityFromRow = async (c: ScoutCompany, justification: string) => {
     setBusyId(c.id);
     setNotice(null);
     try {
-      const r = await api.promoteCompanyToOpportunity(c.id, {
-        justification: `Promoção direta na Central Scout para ${c.razaoSocial} (score ICP ${c.score}/100)`,
-      });
+      const r = await api.promoteCompanyToOpportunity(c.id, { justification });
+      setPending(null);
       if (r.duplicate) {
         setNotice(
           `Idempotente: oportunidade comercial ${r.opportunity?.id} já existe para ${c.razaoSocial} — nenhuma duplicação criada.`,
@@ -340,8 +418,6 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
         );
       }
       companies.reload();
-    } catch (e) {
-      setNotice(`Erro: ${(e as Error).message}`);
     } finally {
       setBusyId(null);
     }
@@ -366,6 +442,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
+              aria-label="Fonte ou origem da autorização dos dados"
               placeholder="Fonte/origem da autorização (ex.: csv-licenciado-operador)"
               value={fonte}
               onChange={(e) => setFonte(e.target.value)}
@@ -383,6 +460,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <textarea
             rows={5}
             data-testid="scout-csv-input"
+            aria-label="Conteúdo do CSV de empresas"
             placeholder={"cnpj,razao_social,nome_fantasia,cnae,porte,situacao,municipio,uf"}
             value={csv}
             onChange={(e) => setCsv(e.target.value)}
@@ -438,12 +516,14 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <input
             placeholder="Buscar razão social / fantasia / CNPJ"
             data-testid="scout-filter-q"
+            aria-label="Buscar empresa por razão social, fantasia ou CNPJ"
             value={filters.q ?? ""}
             onChange={(e) => setF("q", e.target.value)}
             style={{ minWidth: 200 }}
           />
           <select
             data-testid="scout-filter-status"
+            aria-label="Status de revisão"
             value={filters.reviewStatus}
             onChange={(e) => setF("reviewStatus", e.target.value)}
           >
@@ -456,6 +536,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <input
             placeholder="UF"
             data-testid="scout-filter-uf"
+            aria-label="UF"
             style={{ width: 70 }}
             value={filters.uf}
             onChange={(e) => setF("uf", e.target.value)}
@@ -463,6 +544,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <input
             placeholder="score mín."
             data-testid="scout-filter-minscore"
+            aria-label="Score mínimo"
             style={{ width: 95 }}
             value={filters.minScore}
             onChange={(e) => setF("minScore", e.target.value)}
@@ -486,7 +568,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
               </tr>
             </thead>
             <tbody>
-              {(companies.data?.items ?? []).map((c) => (
+              {(companies.data?.items ?? []).map((c) => [
                 <tr key={c.id} data-testid={`scout-row-${c.cnpj}`}>
                   <td>
                     <b>{c.razaoSocial}</b>
@@ -525,7 +607,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                           className="btn small"
                           data-testid={`scout-approve-btn-${c.cnpj}`}
                           disabled={busyId === c.id}
-                          onClick={() => review(c, "approved")}
+                          onClick={() => setPending({ company: c, decision: "approved" })}
                         >
                           aprovar
                         </button>{" "}
@@ -533,7 +615,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                           className="btn secondary small"
                           data-testid={`scout-reject-btn-${c.cnpj}`}
                           disabled={busyId === c.id}
-                          onClick={() => review(c, "rejected")}
+                          onClick={() => setPending({ company: c, decision: "rejected" })}
                         >
                           rejeitar
                         </button>
@@ -545,7 +627,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                           className="btn small"
                           data-testid={`scout-create-opp-btn-${c.cnpj}`}
                           disabled={busyId === c.id}
-                          onClick={() => createOpportunityFromRow(c)}
+                          onClick={() => setPending({ company: c, decision: "promote" })}
                         >
                           Criar oportunidade comercial
                         </button>{" "}
@@ -560,8 +642,25 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
                       </>
                     )}
                   </td>
-                </tr>
-              ))}
+                </tr>,
+                pending?.company.id === c.id && (
+                  <tr key={`${c.id}-confirm`} data-testid={`scout-confirm-row-${c.cnpj}`}>
+                    <td colSpan={7}>
+                      <DecisionConfirm
+                        key={pending.decision}
+                        testId="scout-row-confirm"
+                        {...scoutDecisionCopy(c, pending.decision)}
+                        onCancel={() => setPending(null)}
+                        onConfirm={(reason) =>
+                          pending.decision === "promote"
+                            ? createOpportunityFromRow(c, reason)
+                            : review(c, pending.decision, reason)
+                        }
+                      />
+                    </td>
+                  </tr>
+                ),
+              ])}
             </tbody>
           </table>
         </div>
@@ -735,7 +834,8 @@ function OpportunityDetailPanel({
 
       <div className="grid cols-2" style={{ marginTop: 12 }}>
         <div className="card" style={{ background: "var(--surface-alt)" }}>
-          <h4>Proveniência e Governança (G133)</h4>
+          <h4>Proveniência e governança</h4>
+          <TraceLine codes="G133" />
           <dl className="kv">
             <dt>ID Oportunidade</dt>
             <dd className="mono">{opp.id}</dd>
@@ -801,7 +901,8 @@ function OpportunityDetailPanel({
       {/* Controles de Movimentação de Estágio e Prioridade */}
       <div className="grid cols-2" style={{ marginTop: 12 }}>
         <div className="card" style={{ background: "var(--surface-alt)" }}>
-          <h4>Movimentar Etapa Comercial (G134)</h4>
+          <h4>Movimentar etapa comercial</h4>
+          <TraceLine codes="G134" />
           <div style={{ display: "grid", gap: 8 }}>
             <select
               data-testid="pipeline-transition-select"
@@ -840,7 +941,8 @@ function OpportunityDetailPanel({
         </div>
 
         <div className="card" style={{ background: "var(--surface-alt)" }}>
-          <h4>Prioridade Comercial e Regra Determinística (G136)</h4>
+          <h4>Prioridade comercial e regra determinística</h4>
+          <TraceLine codes="G136" />
           <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
             Teto determinístico para score {opp.icpScore}/100: <b>{maxDirectPriority}</b>. Prioridades acima do teto exigem aprovação humana.
           </p>
@@ -877,7 +979,8 @@ function OpportunityDetailPanel({
       <div className="card" style={{ background: "var(--surface-alt)", marginTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div>
-            <h4 style={{ margin: 0 }}>Orquestração Comercial — 6 Agentes Ativos (G135)</h4>
+            <h4 style={{ margin: 0 }}>Orquestração comercial com os 6 agentes ativos</h4>
+            <TraceLine codes="G135 · Fase 03" />
             <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>
               Aegis (Supervisão) → Relay (Coordenação) → Scout (Dossiê) → Meridian (Qualificação SDR) → Beacon (Proposta Outbound) → Pledge (Follow-up e Aprovação).
             </p>
@@ -895,7 +998,7 @@ function OpportunityDetailPanel({
         {mission && (
           <div style={{ marginTop: 12 }}>
             <p className="mono muted" style={{ fontSize: 12 }}>
-              Missão: <b>{mission.id}</b> · Status: <span className="badge cyan">{mission.status}</span> · Correlação:{" "}
+              Missão: <b>{mission.id}</b> · Status: <span className="badge cyan">{statusLabel(mission.status)}</span> · Correlação:{" "}
               {mission.correlationId}
             </p>
             <div className="table-wrap">
@@ -917,12 +1020,12 @@ function OpportunityDetailPanel({
                         <b className="mono">{r.agentId}</b>
                       </td>
                       <td>
-                        <span className="badge green">{r.status}</span>
+                        <span className="badge green">{statusLabel(r.status)}</span>
                       </td>
                       <td className="mono">{r.durationMs ?? 0}ms</td>
                       <td className="mono">{r.costUnits}</td>
                       <td>
-                        {r.mock ? <span className="badge gold">SIMULADO</span> : <span className="badge cyan">REAL</span>}
+                        <SimulationBadge simulated={r.mock} />
                       </td>
                       <td className="mono muted">
                         {(r.steps ?? []).map((s) => `${s.tool}:${s.action}`).join(" → ") || "—"}
@@ -943,7 +1046,7 @@ function OpportunityDetailPanel({
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
                   <span className="mono">{dr.id}</span>
                   <span className="badge cyan">canal: {dr.channel}</span>
-                  <span className="badge magenta">status: {dr.status}</span>
+                  <span className="badge magenta">status: {statusLabel(dr.status)}</span>
                   <span className="badge gold">SIMULADO · ENVIO BLOQUEADO</span>
                   <span className="mono muted">claims aprovados: {(dr.claimRefs ?? []).join(", ")}</span>
                 </div>
@@ -971,7 +1074,7 @@ function OpportunityDetailPanel({
                       <td className="mono">{t.assigneeId}</td>
                       <td>{t.title}</td>
                       <td>
-                        <span className="badge green">{t.status}</span>
+                        <span className="badge green">{statusLabel(t.status)}</span>
                       </td>
                     </tr>
                   ))}
@@ -1001,7 +1104,7 @@ function OpportunityDetailPanel({
                       <td className="mono">{a.id}</td>
                       <td className="mono">{a.action}</td>
                       <td>
-                        <span className={`badge ${REVIEW_BADGE[a.status] ?? "gold"}`}>{a.status}</span>
+                        <span className={`badge ${REVIEW_BADGE[a.status] ?? "gold"}`}>{statusLabel(a.status)}</span>
                       </td>
                       <td className="mono">{a.requestedBy}</td>
                       <td className="muted">
@@ -1067,7 +1170,9 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
   const [notice, setNotice] = useState<string | null>(null);
   const [busyCompanyId, setBusyCompanyId] = useState<string | null>(null);
 
-  const pageData = useAsync(() => api.opportunities(filters), [JSON.stringify(filters)]);
+  const debouncedQ = useDebouncedValue(filters.q ?? "", 300);
+  const opportunityQuery = { ...filters, q: debouncedQ };
+  const pageData = useAsync(() => api.opportunities(opportunityQuery), [JSON.stringify(opportunityQuery)]);
   const d = pageData.data;
   const stageLabels = d?.stageLabels ?? {};
 
@@ -1102,7 +1207,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
     <div>
       {/* Resumo de etapas do funil */}
       <section className="card" style={{ marginBottom: 16 }}>
-        <h2>Pipeline Comercial Integrado — Do Scout ao Follow-up</h2>
+        <h2>Pipeline comercial, da empresa encontrada ao acompanhamento</h2>
         <p className="muted" style={{ fontSize: 13 }}>
           Acompanhe empresas aprovadas para prospecção, oportunidades ativas, qualificação SDR (Meridian), rascunhos outbound (Beacon), compromissos (Pledge) e aprovações humanas pendentes.
         </p>
@@ -1191,12 +1296,14 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
           <input
             placeholder="Pesquisar empresa, CNPJ, próxima ação…"
             data-testid="pipeline-filter-q"
+            aria-label="Pesquisar no pipeline"
             value={filters.q ?? ""}
             onChange={(e) => setF("q", e.target.value)}
             style={{ minWidth: 210 }}
           />
           <select
             data-testid="pipeline-filter-stage"
+            aria-label="Etapa do pipeline"
             value={filters.stage ?? ""}
             onChange={(e) => setF("stage", e.target.value)}
           >
@@ -1209,6 +1316,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
           </select>
           <select
             data-testid="pipeline-filter-agent"
+            aria-label="Agente responsável"
             value={filters.currentAgentId ?? ""}
             onChange={(e) => setF("currentAgentId", e.target.value)}
           >
@@ -1221,6 +1329,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
           </select>
           <select
             data-testid="pipeline-filter-priority"
+            aria-label="Prioridade"
             value={filters.priority ?? ""}
             onChange={(e) => setF("priority", e.target.value)}
           >
@@ -1231,6 +1340,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
             <option value="critical">critical</option>
           </select>
           <input
+            aria-label="ICP mínimo"
             placeholder="ICP mín."
             style={{ width: 90 }}
             value={filters.minScore ?? ""}
@@ -1384,7 +1494,7 @@ export function CostsView() {
 
   return (
     <section className="card" data-testid="costs-view">
-      <h2>Custos de IA e Orçamento Operacional</h2>
+      <h2>Custos de IA e orçamento</h2>
 
       {(costs.error || tariffs.error) && (
         <div className="error-box" data-testid="costs-error-box">
@@ -1431,11 +1541,13 @@ export function CostsView() {
         <input
           placeholder="Filtrar por missionId"
           data-testid="costs-filter-mission"
+          aria-label="Filtrar por missão"
           value={filters.missionId ?? ""}
           onChange={(e) => setF("missionId", e.target.value)}
         />
         <select
           data-testid="costs-filter-agent"
+          aria-label="Filtrar por agente"
           value={filters.agentId ?? ""}
           onChange={(e) => setF("agentId", e.target.value)}
         >
@@ -1448,6 +1560,7 @@ export function CostsView() {
         </select>
         <select
           data-testid="costs-filter-simulated"
+          aria-label="Real ou simulado"
           value={filters.simulated ?? ""}
           onChange={(e) => setF("simulated", e.target.value)}
         >
@@ -1491,11 +1604,7 @@ export function CostsView() {
                 <td>{u.estimatedCost !== null ? `$${u.estimatedCost}` : "—"}</td>
                 <td>{u.billedCost !== null ? `$${u.billedCost}` : "—"}</td>
                 <td>
-                  {u.simulated ? (
-                    <span className="badge gold">SIMULADO</span>
-                  ) : (
-                    <span className="badge cyan">REAL</span>
-                  )}
+                  <SimulationBadge simulated={u.simulated} />
                 </td>
               </tr>
             ))}
@@ -1547,6 +1656,7 @@ export function CostsView() {
           <input
             placeholder="Versão"
             data-testid="tariff-version"
+            aria-label="Versão da tarifa"
             value={tariffForm.version}
             onChange={(e) => setTariffForm((f) => ({ ...f, version: e.target.value }))}
             style={{ width: 130 }}
@@ -1554,6 +1664,7 @@ export function CostsView() {
           <input
             placeholder="Provider"
             data-testid="tariff-provider"
+            aria-label="Provedor"
             value={tariffForm.provider}
             onChange={(e) => setTariffForm((f) => ({ ...f, provider: e.target.value }))}
             style={{ width: 120 }}
@@ -1561,6 +1672,7 @@ export function CostsView() {
           <input
             placeholder="Model"
             data-testid="tariff-model"
+            aria-label="Modelo"
             value={tariffForm.model}
             onChange={(e) => setTariffForm((f) => ({ ...f, model: e.target.value }))}
             style={{ width: 170 }}
@@ -1568,6 +1680,7 @@ export function CostsView() {
           <input
             placeholder="In/1M"
             data-testid="tariff-in"
+            aria-label="Preço por milhão de tokens de entrada"
             value={tariffForm.inputPer1MTokens}
             onChange={(e) => setTariffForm((f) => ({ ...f, inputPer1MTokens: e.target.value }))}
             style={{ width: 80 }}
@@ -1575,6 +1688,7 @@ export function CostsView() {
           <input
             placeholder="Out/1M"
             data-testid="tariff-out"
+            aria-label="Preço por milhão de tokens de saída"
             value={tariffForm.outputPer1MTokens}
             onChange={(e) => setTariffForm((f) => ({ ...f, outputPer1MTokens: e.target.value }))}
             style={{ width: 80 }}

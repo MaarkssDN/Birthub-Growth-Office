@@ -1,0 +1,22 @@
+{
+  "rendered": true,
+  "nodes": 324,
+  "meshes": 230,
+  "groups": 39,
+  "lights": 4,
+  "clickableObjects": 12,
+  "textLabels": [],
+  "selectionWorks": "aegis",
+  "framesAdvanced": 30,
+  "glbRequested": [
+    "/assets/characters/glb/aegis.glb",
+    "/assets/characters/glb/relay.glb",
+    "/assets/characters/glb/scout.glb",
+    "/assets/characters/glb/meridian.glb",
+    "/assets/characters/glb/beacon.glb",
+    "/assets/characters/glb/pledge.glb"
+  ],
+  "skinnedOrGlbMeshes": 324,
+  "nodesAfterGlb": 324,
+  "reactErrors": []
+}

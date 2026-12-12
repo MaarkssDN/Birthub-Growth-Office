@@ -1,718 +1,993 @@
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type React from "react";
 import { api } from "./api";
+import type { OpportunityRecord } from "./api";
+import { EmptyState, ErrorState, LoadingState } from "./components/feedback/OperationalState";
+import { IconAlert, IconDocument, IconShield } from "./components/icons/Icons";
 
-// =========================================================================
-// 1. PRONTIDÃO COMERCIAL (Onda 13 / Fase 02 / G171)
-// =========================================================================
+// Telas do Hub: Prontidão comercial, Ficha consolidada e Métricas do piloto.
+// Os códigos de rastreabilidade (onda, entrega) ficam no bloco "Rastreabilidade"
+// de cada tela, nunca no rótulo principal.
 
-export function ReadinessView() {
-  const [report, setReport] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+// ---------------------------------------------------------------------------
+// Tipos das respostas da API (espelham packages/contracts/src/domain.ts)
+// ---------------------------------------------------------------------------
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const data = await api.getCommercialReadiness();
-      setReport(data);
-    } catch (e) {
-      setError(`Erro ao carregar prontidão comercial: ${(e as Error).message}`);
-    } finally {
-      setLoading(false);
-    }
+type OfferItemStatus = "approved" | "pending_validation" | "rejected";
+type ApprovalStatus = "pending" | "approved" | "rejected" | "expired";
+
+interface ReadinessItem {
+  id: string;
+  category: string;
+  title: string;
+  status: OfferItemStatus;
+  evidenceUrl?: string;
+  hasVerifiableEvidence?: boolean;
+}
+
+interface ReadinessCategory {
+  category: string;
+  label: string;
+  ready: boolean;
+  approvedCount: number;
+  pendingCount: number;
+  items: ReadinessItem[];
+}
+
+interface ReadinessReport {
+  readyForOutreach: boolean;
+  readinessScore: number;
+  categories: ReadinessCategory[];
+  pendingClaims: string[];
+  evaluatedAt?: string;
+  blockingReasons: string[];
+}
+
+interface ConsolidatedDossier {
+  id: string;
+  opportunityId: string;
+  subject?: {
+    targetType?: "company" | "voluntary_lead";
+    name?: string;
+    company?: string;
+    cnpj?: string;
+    email?: string;
+    phone?: string;
+    source?: string;
+    consentGiven?: boolean;
+    privacyVersion?: string;
   };
+  icp?: {
+    profileName?: string;
+    version?: number;
+    score?: number;
+    priority?: string;
+    matchedInclusions?: string[];
+    gaps?: string[];
+  };
+  structuredQualification?: { facts?: string[]; inferences?: string[]; recommendations?: string[] };
+  meridianDiagnosis?: { model?: string; provider?: string; simulated?: boolean };
+  beaconOutreach?: {
+    channel?: string;
+    subject?: string;
+    text?: string;
+    approvedClaims?: string[];
+    pendingClaims?: string[];
+  };
+  pledgeCommitments?: { nextAction?: string };
+  governance?: {
+    approvalId?: string;
+    approvalStatus?: ApprovalStatus;
+    blockers?: string[];
+    externalSendBlocked?: boolean;
+    simulated?: boolean;
+  };
+  costsAndDuration?: { totalCostUnits?: number; totalDurationMs?: number; runsCount?: number };
+}
 
-  useEffect(() => {
-    loadData();
-  }, []);
+interface PilotMetrics {
+  leadsReceived: number;
+  leadsQualified: number;
+  targetCompaniesIdentified: number;
+  opportunitiesOpened: number;
+  outreachPrepared: number;
+  outreachApproved: number;
+  meetingsProposed: number;
+  meetingsHeld?: { count: number; status: "absent" | "simulated" | "real" };
+  stageConversion?: Record<string, number>;
+  aiConsumption?: { totalTokens?: number; totalCostUnits?: number; mode?: string };
+  pendingApprovalsCount?: number;
+  dataHonesty?: { simulated?: boolean; externalDispatchesReal?: boolean; notes?: string };
+}
 
-  if (loading) {
-    return <div className="p-6 text-slate-400">Carregando checklist de prontidão comercial...</div>;
-  }
+// ---------------------------------------------------------------------------
+// Rótulos em português
+// ---------------------------------------------------------------------------
 
-  if (error || !report) {
-    return <div className="p-6 text-red-400">{error ?? "Relatório não disponível"}</div>;
-  }
+const ITEM_STATUS: Record<OfferItemStatus, { label: string; tone: Tone }> = {
+  approved: { label: "Aprovado", tone: "ok" },
+  pending_validation: { label: "Aguardando validação", tone: "warn" },
+  rejected: { label: "Rejeitado", tone: "danger" },
+};
 
+const APPROVAL_STATUS: Record<ApprovalStatus, { label: string; tone: Tone }> = {
+  pending: { label: "Aguardando decisão", tone: "warn" },
+  approved: { label: "Homologado", tone: "ok" },
+  rejected: { label: "Rejeitado", tone: "danger" },
+  expired: { label: "Expirado", tone: "neutral" },
+};
+
+const PRIORITY_LABEL: Record<string, string> = {
+  low: "Baixa",
+  normal: "Normal",
+  high: "Alta",
+  critical: "Crítica",
+};
+
+const CHANNEL_LABEL: Record<string, string> = {
+  email: "E-mail",
+  whatsapp: "WhatsApp",
+  phone: "Telefone",
+  internal_note: "Nota interna",
+};
+
+const STAGE_LABEL: Record<string, string> = {
+  approved_target: "Alvo aprovado",
+  researching: "Em pesquisa",
+  qualifying: "Em qualificação",
+  qualified: "Qualificada",
+  outreach_drafted: "Abordagem redigida",
+  awaiting_approval: "Aguardando aprovação",
+  followup_planned: "Retorno planejado",
+  nurture: "Em nutrição",
+  won: "Ganha",
+  lost: "Perdida",
+  archived: "Arquivada",
+};
+
+const MEETINGS_STATUS: Record<string, { label: string; tone: Tone }> = {
+  absent: { label: "Sem registro", tone: "neutral" },
+  simulated: { label: "Simulado", tone: "info" },
+  real: { label: "Real", tone: "ok" },
+};
+
+const stageLabel = (stage: string) => STAGE_LABEL[stage] ?? stage;
+
+function formatDateTime(iso?: string) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+const numberFmt = new Intl.NumberFormat("pt-BR");
+
+// ---------------------------------------------------------------------------
+// Peças compartilhadas
+// ---------------------------------------------------------------------------
+
+type Tone = "ok" | "warn" | "danger" | "info" | "neutral";
+
+function StatusPill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  return <span className={`ov-status ${tone === "neutral" ? "" : `is-${tone}`}`}>{children}</span>;
+}
+
+function TraceCodes({ codes }: { codes: Array<[string, string]> }) {
   return (
-    <div className="space-y-6">
-      {/* Cabeçalho */}
-      <div className="bg-slate-900 border border-slate-800 rounded-lg p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-100">Prontidão Comercial — Homologação da Oferta</h2>
-              <span className="text-xs px-2 py-0.5 rounded font-mono bg-indigo-900/40 text-indigo-300 border border-indigo-700/50">
-                Onda 13 / G171
-              </span>
-            </div>
-            <p className="text-sm text-slate-400 mt-1">
-              Checklist das 9 dimensões de oferta comercial, materiais, roteiros e alegações verificáveis do Birthub 360°.
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <div className="text-xs text-slate-400">Score de Prontidão</div>
-              <div className="text-2xl font-bold text-emerald-400">{report.readinessScore}%</div>
-            </div>
-            <span
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
-                report.readyForOutreach
-                  ? "bg-emerald-900/60 text-emerald-200 border border-emerald-500/50"
-                  : "bg-amber-900/60 text-amber-200 border border-amber-500/50"
-              }`}
-            >
-              {report.readyForOutreach ? "Pronto para Abordagem" : "Bloqueado por Pendências"}
-            </span>
-          </div>
-        </div>
-
-        {/* Bloqueios e Alertas */}
-        {report.blockingReasons && report.blockingReasons.length > 0 && (
-          <div className="mt-4 p-3 bg-red-950/40 border border-red-800/60 rounded text-xs text-red-300 space-y-1">
-            <div className="font-semibold text-red-200">Motivos de Bloqueio:</div>
-            {report.blockingReasons.map((r: string, idx: number) => (
-              <div key={idx} className="flex items-center gap-1.5">
-                <span>✕</span> <span>{r}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {report.pendingClaims && report.pendingClaims.length > 0 && (
-          <div className="mt-3 p-3 bg-amber-950/30 border border-amber-800/50 rounded text-xs text-amber-300 space-y-1">
-            <div className="font-semibold text-amber-200">Alegações Bloqueadas (Pendente de Validação):</div>
-            {report.pendingClaims.map((c: string, idx: number) => (
-              <div key={idx} className="flex items-center gap-1.5">
-                <span>⚠️</span> <span>{c} (Uso estritamente bloqueado em abordagens comerciais)</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Grid de Categorias */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {report.categories?.map((cat: any) => (
-          <div
-            key={cat.category}
-            className={`bg-slate-900 border rounded-lg p-5 flex flex-col justify-between ${
-              cat.ready ? "border-slate-800" : "border-amber-800/60 bg-amber-950/10"
-            }`}
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                  {cat.category}
-                </span>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded font-medium ${
-                    cat.ready
-                      ? "bg-emerald-900/50 text-emerald-300 border border-emerald-700/50"
-                      : "bg-amber-900/50 text-amber-300 border border-amber-700/50"
-                  }`}
-                >
-                  {cat.ready ? "Homologado" : "Pendente"}
-                </span>
-              </div>
-              <h3 className="font-semibold text-slate-100 text-sm">{cat.label}</h3>
-
-              <div className="mt-3 space-y-2">
-                {cat.items?.map((item: any) => (
-                  <div key={item.id} className="text-xs p-2 rounded bg-slate-800/60 border border-slate-700/50">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-200 font-medium">{item.title}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-                          item.status === "approved"
-                            ? "bg-emerald-950 text-emerald-400"
-                            : item.status === "pending_validation"
-                            ? "bg-amber-950 text-amber-400"
-                            : "bg-red-950 text-red-400"
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </div>
-                    {item.evidenceUrl ? (
-                      <div className="mt-1 flex items-center gap-1 text-[11px] text-cyan-400 hover:underline">
-                        <span>📄 Evidência:</span>
-                        <a href={item.evidenceUrl} target="_blank" rel="noreferrer" className="truncate">
-                          {item.evidenceUrl}
-                        </a>
-                      </div>
-                    ) : (
-                      <div className="mt-1 text-[11px] text-amber-400/80">⚠️ Sem evidência documental anexada</div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-              <span>Aprovados: {cat.approvedCount}</span>
-              <span>Pendentes: {cat.pendingCount}</span>
-            </div>
+    <details className="ov-trace">
+      <summary>Rastreabilidade</summary>
+      <dl>
+        {codes.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}:</dt>
+            <dd>{value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
+    </details>
+  );
+}
+
+function Callout({
+  tone,
+  title,
+  children,
+  role,
+}: {
+  tone: "danger" | "warn" | "info" | "ok";
+  title: string;
+  children?: React.ReactNode;
+  role?: "alert" | "status";
+}) {
+  return (
+    <div className={`ov-callout is-${tone}`} role={role}>
+      {tone === "info" || tone === "ok" ? <IconShield size={18} /> : <IconAlert size={18} />}
+      <p className="ov-callout-title">{title}</p>
+      {children ? <div>{children}</div> : null}
     </div>
   );
 }
 
+function errorMessage(e: unknown) {
+  return e instanceof Error ? e.message : String(e);
+}
+
 // =========================================================================
-// 2. FICHA CONSOLIDADA / DOSSIÊ COMERCIAL (Onda 13 / Fase 05 / G176–G178)
+// 1. PRONTIDÃO COMERCIAL
 // =========================================================================
 
-export function ConsolidatedDossierView() {
-  const [opportunities, setOpportunities] = useState<any[]>([]);
-  const [selectedOppId, setSelectedOppId] = useState<string>("");
-  const [dossier, setDossier] = useState<any>(null);
+export function ReadinessView() {
+  const [report, setReport] = useState<ReadinessReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [decisionNotice, setDecisionNotice] = useState<string | null>(null);
-  const [decisionLoading, setDecisionLoading] = useState(false);
-  const [rejectReason, setRejectReason] = useState("");
-  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Carrega lista de oportunidades para seleção
-  const loadOpportunities = async () => {
-    try {
-      const res = await api.opportunities({ pageSize: "50" });
-      setOpportunities(res.items);
-      if (res.items.length > 0 && !selectedOppId && res.items[0]) {
-        setSelectedOppId(res.items[0].id);
-      }
-    } catch (e) {
-      console.error("Erro ao listar oportunidades:", e);
-    }
-  };
-
-  const loadDossier = async (oppId: string) => {
-    if (!oppId) return;
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setDecisionNotice(null);
+    setError(null);
     try {
-      const data = await api.getConsolidatedDossier(oppId);
-      setDossier(data);
+      const data = (await api.getCommercialReadiness()) as ReadinessReport;
+      setReport(data);
     } catch (e) {
-      console.error("Erro ao carregar dossiê:", e);
-      setDossier(null);
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadOpportunities();
   }, []);
 
   useEffect(() => {
-    if (selectedOppId) {
-      loadDossier(selectedOppId);
-    }
-  }, [selectedOppId]);
+    void loadData();
+  }, [loadData]);
 
-  const handleDecision = async (decision: "approved" | "rejected") => {
-    if (!selectedOppId) return;
-    setDecisionLoading(true);
+  const categories = report?.categories ?? [];
+  // Categorias com pendência primeiro: é onde a decisão do supervisor é necessária.
+  const ordered = [...categories].sort((a, b) => Number(a.ready) - Number(b.ready));
+  const readyCount = categories.filter((c) => c.ready).length;
+  const evaluated = formatDateTime(report?.evaluatedAt);
+
+  return (
+    <section className="ov-page" aria-labelledby="readiness-title" data-testid="readiness-view">
+      <header className="ov-head">
+        <div className="ov-head-text">
+          <h2 id="readiness-title">Prontidão comercial da oferta</h2>
+          <p className="ov-lede">
+            O que da oferta, dos materiais, dos roteiros e das alegações já tem evidência aprovada, e o que ainda
+            impede qualquer abordagem.
+          </p>
+          <TraceCodes codes={[["Onda", "13"], ["Entrega", "G171"], ["Fase", "02"]]} />
+        </div>
+        {report ? (
+          <div className="ov-head-aside">
+            <div className="ov-figure">
+              <span className="ov-figure-label">Prontidão</span>
+              <span className="ov-figure-value">{report.readinessScore}%</span>
+            </div>
+            <div className="ov-figure">
+              <span className="ov-figure-label">Categorias prontas</span>
+              <span className="ov-figure-value">
+                {readyCount}/{categories.length}
+              </span>
+            </div>
+            <StatusPill tone={report.readyForOutreach ? "ok" : "warn"}>
+              {report.readyForOutreach ? "Pronto para abordagem" : "Bloqueado por pendências"}
+            </StatusPill>
+          </div>
+        ) : null}
+      </header>
+
+      {loading && !report ? (
+        <LoadingState label="Carregando a prontidão comercial…" />
+      ) : error && !report ? (
+        <ErrorState
+          title="Não foi possível carregar a prontidão comercial"
+          message={error}
+          onRetry={() => void loadData()}
+        />
+      ) : report ? (
+        <>
+          {error ? (
+            <ErrorState variant="compact" title="A atualização falhou" message={error} onRetry={() => void loadData()} />
+          ) : null}
+
+          {report.blockingReasons.length > 0 || report.pendingClaims.length > 0 ? (
+            <div className="ov-stack">
+              {report.blockingReasons.length > 0 ? (
+                <Callout tone="danger" title="O que bloqueia a abordagem">
+                  <ul>
+                    {report.blockingReasons.map((r, idx) => (
+                      <li key={idx}>{r}</li>
+                    ))}
+                  </ul>
+                </Callout>
+              ) : null}
+              {report.pendingClaims.length > 0 ? (
+                <Callout tone="warn" title="Alegações sem validação: não usar em abordagens até serem aprovadas">
+                  <ul>
+                    {report.pendingClaims.map((c, idx) => (
+                      <li key={idx}>{c}</li>
+                    ))}
+                  </ul>
+                </Callout>
+              ) : null}
+            </div>
+          ) : null}
+
+          {ordered.length === 0 ? (
+            <EmptyState
+              title="Nenhuma categoria avaliada"
+              description="O catálogo da oferta ainda não tem itens para avaliar."
+            />
+          ) : (
+            <div className="ov-grid">
+              {ordered.map((cat) => (
+                <article
+                  key={cat.category}
+                  className={`ov-panel ${cat.ready ? "" : "is-attention"}`}
+                  aria-labelledby={`readiness-cat-${cat.category}`}
+                >
+                  <div className="ov-panel-head">
+                    <h3 id={`readiness-cat-${cat.category}`}>{cat.label}</h3>
+                    <StatusPill tone={cat.ready ? "ok" : "warn"}>{cat.ready ? "Homologada" : "Pendente"}</StatusPill>
+                  </div>
+
+                  {cat.items.length === 0 ? (
+                    <p className="ov-empty-line">Nenhum item cadastrado nesta categoria.</p>
+                  ) : (
+                    <ul className="ov-checklist">
+                      {cat.items.map((item) => {
+                        const st = ITEM_STATUS[item.status] ?? { label: item.status, tone: "danger" as Tone };
+                        return (
+                          <li key={item.id}>
+                            <div className="ov-check-row">
+                              <span className="ov-check-title">{item.title}</span>
+                              <StatusPill tone={st.tone}>{st.label}</StatusPill>
+                            </div>
+                            {item.evidenceUrl ? (
+                              <span className="ov-evidence">
+                                <IconDocument size={14} />
+                                <a href={item.evidenceUrl} target="_blank" rel="noreferrer">
+                                  Abrir evidência
+                                  <span className="sr-only"> de {item.title} (abre em nova aba)</span>
+                                </a>
+                              </span>
+                            ) : (
+                              <span className="ov-evidence is-missing">
+                                <IconAlert size={14} />
+                                Sem evidência anexada
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  <div className="ov-panel-foot">
+                    <span>
+                      {cat.approvedCount} {cat.approvedCount === 1 ? "aprovado" : "aprovados"} · {cat.pendingCount}{" "}
+                      {cat.pendingCount === 1 ? "pendente" : "pendentes"}
+                    </span>
+                    <span className="ov-code" title="Código da categoria">
+                      {cat.category}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {evaluated ? <p className="ov-empty-line">Avaliado em {evaluated}.</p> : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+// =========================================================================
+// 2. FICHA CONSOLIDADA DA OPORTUNIDADE
+// =========================================================================
+
+type Decision = "approved" | "rejected";
+
+const DECISION_COPY: Record<Decision, { title: string; action: string; effect: string; confirm: string }> = {
+  approved: {
+    title: "Confirmar homologação",
+    action: "Homologar a preparação do dossiê e do material de abordagem",
+    effect:
+      "O material fica liberado para preparação humana. Nenhuma mensagem é enviada: o envio externo continua bloqueado.",
+    confirm: "Confirmar homologação",
+  },
+  rejected: {
+    title: "Confirmar rejeição",
+    action: "Rejeitar a preparação do dossiê e pedir revisão",
+    effect: "A preparação fica registrada como rejeitada, com a sua justificativa na trilha de auditoria. Nada é enviado.",
+    confirm: "Confirmar rejeição",
+  },
+};
+
+export function ConsolidatedDossierView() {
+  const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
+  const [oppsLoading, setOppsLoading] = useState(true);
+  const [oppsError, setOppsError] = useState<string | null>(null);
+  const [selectedOppId, setSelectedOppId] = useState<string>("");
+
+  const [dossier, setDossier] = useState<ConsolidatedDossier | null>(null);
+  const [dossierLoading, setDossierLoading] = useState(false);
+  const [dossierError, setDossierError] = useState<string | null>(null);
+
+  const [pendingDecision, setPendingDecision] = useState<Decision | null>(null);
+  const [justification, setJustification] = useState("");
+  const [decisionLoading, setDecisionLoading] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [decisionNotice, setDecisionNotice] = useState<string | null>(null);
+
+  const selectId = useId();
+  const justificationId = useId();
+  const justificationRef = useRef<HTMLTextAreaElement | null>(null);
+  const requestSeq = useRef(0);
+
+  const loadOpportunities = useCallback(async () => {
+    setOppsLoading(true);
+    setOppsError(null);
     try {
-      const res = await api.reviewConsolidatedDossier(
-        selectedOppId,
-        decision,
-        decision === "rejected" ? rejectReason : undefined,
-      );
-      setDecisionNotice(
-        decision === "approved"
-          ? "Dossiê e material homologados com sucesso para preparação humana. Disparo externo permanece bloqueado."
-          : `Dossiê rejeitado. Motivo: ${rejectReason || "Revisão solicitada pelo operador"}.`,
-      );
-      setShowRejectBox(false);
-      loadDossier(selectedOppId);
+      const res = await api.opportunities({ pageSize: "50" });
+      setOpportunities(res.items);
+      setSelectedOppId((current) => current || res.items[0]?.id || "");
     } catch (e) {
-      setDecisionNotice(`Erro na homologação: ${(e as Error).message}`);
+      setOppsError(errorMessage(e));
+    } finally {
+      setOppsLoading(false);
+    }
+  }, []);
+
+  const loadDossier = useCallback(async (oppId: string) => {
+    if (!oppId) return;
+    const seq = ++requestSeq.current;
+    setDossierLoading(true);
+    setDossierError(null);
+    try {
+      const data = (await api.getConsolidatedDossier(oppId)) as ConsolidatedDossier;
+      if (seq === requestSeq.current) setDossier(data);
+    } catch (e) {
+      if (seq === requestSeq.current) {
+        setDossier(null);
+        setDossierError(errorMessage(e));
+      }
+    } finally {
+      if (seq === requestSeq.current) setDossierLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOpportunities();
+  }, [loadOpportunities]);
+
+  useEffect(() => {
+    if (selectedOppId) void loadDossier(selectedOppId);
+  }, [selectedOppId, loadDossier]);
+
+  useEffect(() => {
+    if (pendingDecision) justificationRef.current?.focus();
+  }, [pendingDecision]);
+
+  const selectOpportunity = (id: string) => {
+    setSelectedOppId(id);
+    setPendingDecision(null);
+    setJustification("");
+    setDecisionError(null);
+    setDecisionNotice(null);
+  };
+
+  const openDecision = (d: Decision) => {
+    setPendingDecision(d);
+    setJustification("");
+    setDecisionError(null);
+    setDecisionNotice(null);
+  };
+
+  const confirmDecision = async () => {
+    const reason = justification.trim();
+    if (!selectedOppId || !pendingDecision || !reason) return;
+    setDecisionLoading(true);
+    setDecisionError(null);
+    try {
+      await api.reviewConsolidatedDossier(selectedOppId, pendingDecision, reason);
+      setDecisionNotice(
+        pendingDecision === "approved"
+          ? "Preparação homologada e registrada na trilha. O envio externo continua bloqueado."
+          : "Preparação rejeitada e registrada na trilha com a sua justificativa.",
+      );
+      setPendingDecision(null);
+      setJustification("");
+      void loadDossier(selectedOppId);
+    } catch (e) {
+      setDecisionError(errorMessage(e));
     } finally {
       setDecisionLoading(false);
     }
   };
 
+  const selectedOpp = opportunities.find((o) => o.id === selectedOppId);
+  const targetName =
+    dossier?.subject?.company ?? selectedOpp?.company?.razaoSocial ?? selectedOpp?.id ?? "oportunidade selecionada";
+  const approvalStatus = dossier?.governance?.approvalStatus;
+  const alreadyApproved = approvalStatus === "approved";
+  const statusInfo = approvalStatus ? APPROVAL_STATUS[approvalStatus] : null;
+
   return (
-    <div className="space-y-6">
-      {/* Seletor de Oportunidade e Cabeçalho */}
-      <div className="bg-slate-900 border border-slate-800 rounded-lg p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-100">Ficha Consolidada — Dossiê Comercial Integrado</h2>
-              <span className="text-xs px-2 py-0.5 rounded font-mono bg-purple-900/40 text-purple-300 border border-purple-700/50">
-                Onda 13 / G176–G178
-              </span>
-            </div>
-            <p className="text-sm text-slate-400 mt-1">
-              Visão unificada para revisão humana prévia. Separa fatos verificados, inferências e alegações autorizadas.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <label className="text-xs text-slate-400">Oportunidade Alvo:</label>
-            <select
-              value={selectedOppId}
-              onChange={(e) => setSelectedOppId(e.target.value)}
-              className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-3 py-1.5 focus:outline-none focus:border-indigo-500"
-            >
-              {opportunities.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.company?.razaoSocial ?? o.title ?? o.id} [{o.stage}]
-                </option>
-              ))}
-            </select>
-          </div>
+    <section className="ov-page" aria-labelledby="dossier-title" data-testid="dossier-view">
+      <header className="ov-head">
+        <div className="ov-head-text">
+          <h2 id="dossier-title">Ficha consolidada da oportunidade</h2>
+          <p className="ov-lede">
+            Tudo o que os agentes reuniram sobre uma oportunidade, em um lugar, para a revisão humana: fatos verificados,
+            inferências, recomendações e o rascunho de abordagem.
+          </p>
+          <TraceCodes codes={[["Onda", "13"], ["Entregas", "G176 a G178"], ["Fase", "05"]]} />
         </div>
-
-        {decisionNotice && (
-          <div className="mt-4 p-3 bg-indigo-950/40 border border-indigo-700/60 rounded text-xs text-indigo-300 flex items-center justify-between">
-            <span>{decisionNotice}</span>
-            <button onClick={() => setDecisionNotice(null)} className="text-slate-400 hover:text-slate-200">
-              ✕
-            </button>
+        {opportunities.length > 0 ? (
+          <div className="ov-head-aside">
+            <div className="ov-select-field">
+              <label htmlFor={selectId}>Oportunidade</label>
+              <select
+                id={selectId}
+                className="ov-input"
+                value={selectedOppId}
+                onChange={(e) => selectOpportunity(e.target.value)}
+              >
+                {opportunities.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.company?.razaoSocial ?? o.id} · {stageLabel(o.stage)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        )}
-      </div>
+        ) : null}
+      </header>
 
-      {loading ? (
-        <div className="p-8 text-center text-slate-400">Carregando ficha consolidada da oportunidade...</div>
+      {decisionNotice ? (
+        <div className="ov-callout is-ok" role="status">
+          <IconShield size={18} />
+          <p className="ov-callout-title">{decisionNotice}</p>
+          <button type="button" className="btn text-btn small ov-callout-dismiss" onClick={() => setDecisionNotice(null)}>
+            Fechar aviso
+          </button>
+        </div>
+      ) : null}
+
+      {oppsLoading ? (
+        <LoadingState label="Carregando oportunidades…" />
+      ) : oppsError ? (
+        <ErrorState
+          title="Não foi possível carregar as oportunidades"
+          message={oppsError}
+          onRetry={() => void loadOpportunities()}
+        />
+      ) : opportunities.length === 0 ? (
+        <EmptyState
+          title="Nenhuma oportunidade aberta"
+          description="Quando uma empresa ou lead virar oportunidade no pipeline, a ficha consolidada aparece aqui."
+        />
+      ) : dossierLoading && !dossier ? (
+        <LoadingState label="Carregando a ficha da oportunidade…" />
+      ) : dossierError ? (
+        <ErrorState
+          title="Não foi possível carregar a ficha desta oportunidade"
+          message={dossierError}
+          onRetry={() => void loadDossier(selectedOppId)}
+        />
       ) : !dossier ? (
-        <div className="p-8 text-center text-slate-400">Nenhum dossiê disponível para esta oportunidade.</div>
+        <EmptyState
+          title="Ficha ainda não gerada"
+          description="Esta oportunidade ainda não tem uma ficha consolidada."
+        />
       ) : (
-        <div className="space-y-6">
-          {/* Linha 1: Dados do Sujeito e Perfil de ICP */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Sujeito / Prospecto */}
-            <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-100 text-sm flex items-center gap-2">
-                  <span>🏢 Sujeito Prospectado</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                    {dossier.subject?.targetType}
-                  </span>
-                </h3>
-                <span className="text-xs px-2 py-0.5 rounded font-mono bg-emerald-950 text-emerald-400 border border-emerald-800/50">
-                  Consentimento Expresso LGPD
-                </span>
-              </div>
-
-              <div className="text-xs space-y-1.5 text-slate-300">
-                <div>
-                  <span className="text-slate-500">Razão Social:</span>{" "}
-                  <strong className="text-slate-100">{dossier.subject?.company}</strong>
+        <div className="ov-split" aria-busy={dossierLoading}>
+          <div className="ov-stack">
+            <div className="ov-grid">
+              <article className="ov-panel" aria-labelledby="dossier-subject">
+                <div className="ov-panel-head">
+                  <h3 id="dossier-subject">
+                    {dossier.subject?.targetType === "voluntary_lead" ? "Lead prospectado" : "Empresa prospectada"}
+                  </h3>
+                  <StatusPill tone={dossier.subject?.consentGiven ? "ok" : "danger"}>
+                    {dossier.subject?.consentGiven ? "Consentimento registrado" : "Sem consentimento registrado"}
+                  </StatusPill>
                 </div>
-                {dossier.subject?.cnpj && (
-                  <div>
-                    <span className="text-slate-500">CNPJ:</span>{" "}
-                    <span className="font-mono">{dossier.subject?.cnpj}</span>
+                <dl className="ov-meta">
+                  <dt>Razão social</dt>
+                  <dd>{dossier.subject?.company ?? "Não informada"}</dd>
+                  {dossier.subject?.cnpj ? (
+                    <>
+                      <dt>CNPJ</dt>
+                      <dd className="is-num">{dossier.subject.cnpj}</dd>
+                    </>
+                  ) : null}
+                  <dt>Contato</dt>
+                  <dd>{dossier.subject?.name ?? "Não informado"}</dd>
+                  <dt>E-mail</dt>
+                  <dd>{dossier.subject?.email ?? "Não informado"}</dd>
+                  <dt>Telefone</dt>
+                  <dd>{dossier.subject?.phone ?? "Não informado"}</dd>
+                  <dt>Origem</dt>
+                  <dd>{dossier.subject?.source ?? "Não informada"}</dd>
+                  <dt>Aviso de privacidade</dt>
+                  <dd className="is-num">{dossier.subject?.privacyVersion ?? "Não registrado"}</dd>
+                </dl>
+              </article>
+
+              <article className="ov-panel" aria-labelledby="dossier-icp">
+                <div className="ov-panel-head">
+                  <h3 id="dossier-icp">Aderência ao perfil de cliente ideal</h3>
+                </div>
+                <div className="ov-head-aside" style={{ marginBottom: 14 }}>
+                  <div className="ov-figure">
+                    <span className="ov-figure-label">Aderência</span>
+                    <span className="ov-figure-value">{dossier.icp?.score ?? 0}/100</span>
                   </div>
-                )}
-                <div>
-                  <span className="text-slate-500">Contato Titular:</span> {dossier.subject?.name}
-                </div>
-                <div>
-                  <span className="text-slate-500">E-mail:</span> {dossier.subject?.email}
-                </div>
-                <div>
-                  <span className="text-slate-500">Telefone:</span> {dossier.subject?.phone}
-                </div>
-                <div>
-                  <span className="text-slate-500">Origem:</span> {dossier.subject?.source}
-                </div>
-                <div>
-                  <span className="text-slate-500">Aviso LGPD:</span>{" "}
-                  <span className="font-mono text-cyan-400">{dossier.subject?.privacyVersion}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* ICP & Aderência */}
-            <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-100 text-sm">🎯 Qualificação ICP ({dossier.icp?.profileName})</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800/50">
-                  v{dossier.icp?.version}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-4 py-1">
-                <div>
-                  <div className="text-[11px] text-slate-500">Score de Aderência</div>
-                  <div className="text-2xl font-bold text-indigo-400">{dossier.icp?.score}/100</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500">Prioridade Comercial</div>
-                  <div className="text-sm font-semibold uppercase text-amber-300">{dossier.icp?.priority}</div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-xs">
-                <div className="text-slate-400 font-medium">Critérios de Inclusão Atendidos:</div>
-                <ul className="list-disc list-inside text-slate-300 space-y-0.5">
-                  {dossier.icp?.matchedInclusions?.map((inc: string, i: number) => (
-                    <li key={i}>{inc}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* Linha 2: Diagnóstico Estruturado (G176: Fatos / Inferências / Recomendações) */}
-          <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-semibold text-slate-100 text-sm">
-                  🧠 Diagnóstico Estruturado de Agentes (Meridian + Aegis)
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Separação formal entre fatos comprovados, inferências probabilísticas e recomendações de abordagem (G176).
-                </p>
-              </div>
-              <span className="text-xs px-2.5 py-1 rounded font-mono bg-slate-800 text-cyan-300 border border-slate-700">
-                {dossier.meridianDiagnosis?.model} (Honesto / Determinístico)
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Fatos */}
-              <div className="bg-slate-950/60 border border-emerald-900/50 rounded p-4 space-y-2">
-                <div className="text-xs font-semibold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <span>✓</span> Fatos Verificados
-                </div>
-                <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
-                  {dossier.structuredQualification?.facts?.map((f: string, i: number) => (
-                    <li key={i}>{f}</li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Inferências */}
-              <div className="bg-slate-950/60 border border-blue-900/50 rounded p-4 space-y-2">
-                <div className="text-xs font-semibold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <span>ℹ</span> Inferências e Diagnóstico
-                </div>
-                <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
-                  {dossier.structuredQualification?.inferences?.map((inf: string, i: number) => (
-                    <li key={i}>{inf}</li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Recomendações */}
-              <div className="bg-slate-950/60 border border-purple-900/50 rounded p-4 space-y-2">
-                <div className="text-xs font-semibold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <span>★</span> Recomendações Comerciais
-                </div>
-                <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
-                  {dossier.structuredQualification?.recommendations?.map((r: string, i: number) => (
-                    <li key={i}>{r}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* Linha 3: Rascunho de Abordagem do Beacon & Governança */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Rascunho Beacon */}
-            <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-slate-100 text-sm">✉️ Rascunho de Abordagem (Beacon)</h3>
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 uppercase">
-                  Canal: {dossier.beaconOutreach?.channel}
-                </span>
-              </div>
-
-              <div className="bg-slate-950 border border-slate-800 rounded p-3 text-xs space-y-2">
-                <div>
-                  <span className="text-slate-500">Assunto:</span>{" "}
-                  <strong className="text-slate-200">{dossier.beaconOutreach?.subject}</strong>
-                </div>
-                <div className="p-2.5 bg-slate-900/80 rounded text-slate-300 whitespace-pre-wrap font-sans text-xs border border-slate-800">
-                  {dossier.beaconOutreach?.text}
-                </div>
-              </div>
-
-              {/* Alegações Aprovadas Vinculadas */}
-              <div className="space-y-1.5">
-                <div className="text-xs text-slate-400 font-medium">Alegações Comerciais Aprovadas Vinculadas:</div>
-                <div className="space-y-1">
-                  {dossier.beaconOutreach?.approvedClaims?.map((ac: string, i: number) => (
-                    <div
-                      key={i}
-                      className="text-xs flex items-center gap-1.5 text-emerald-400 bg-emerald-950/30 px-2 py-1 rounded border border-emerald-900/40"
-                    >
-                      <span>✓</span> <span>{ac}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Governança e Decisão do Operador */}
-            <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 flex flex-col justify-between space-y-4">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-semibold text-slate-100 text-sm">🛡️ Governança & Compromissos (Pledge)</h3>
-                  <span className="text-xs px-2 py-0.5 rounded font-mono bg-red-950 text-red-300 border border-red-800/50">
-                    Disparo Externo Bloqueado (L3)
-                  </span>
-                </div>
-
-                <div className="text-xs space-y-2 text-slate-300">
-                  <div>
-                    <span className="text-slate-500">Próxima Ação:</span>{" "}
-                    <strong className="text-slate-200">{dossier.pledgeCommitments?.nextAction}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Status da Aprovação:</span>{" "}
-                    <span className="font-mono text-amber-300 uppercase">{dossier.governance?.approvalStatus}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Consumo & Duração:</span>{" "}
-                    <span className="font-mono text-slate-400">
-                      {dossier.costsAndDuration?.totalDurationMs}ms / {dossier.costsAndDuration?.totalCostUnits} unidades
+                  <div className="ov-figure">
+                    <span className="ov-figure-label">Prioridade</span>
+                    <span className="ov-figure-value" style={{ fontSize: 20 }}>
+                      {PRIORITY_LABEL[dossier.icp?.priority ?? ""] ?? dossier.icp?.priority ?? "Não definida"}
                     </span>
                   </div>
                 </div>
+                <dl className="ov-meta" style={{ marginBottom: 12 }}>
+                  <dt>Perfil</dt>
+                  <dd>
+                    {dossier.icp?.profileName ?? "Não informado"}
+                    {dossier.icp?.version != null ? <span className="ov-code"> · versão {dossier.icp.version}</span> : null}
+                  </dd>
+                </dl>
+                <h4 style={{ margin: "0 0 6px", fontSize: 13 }}>Critérios atendidos</h4>
+                <ItemList items={dossier.icp?.matchedInclusions} empty="Nenhum critério atendido registrado." />
+                {dossier.icp?.gaps && dossier.icp.gaps.length > 0 ? (
+                  <>
+                    <h4 style={{ margin: "12px 0 6px", fontSize: 13 }}>Lacunas</h4>
+                    <ItemList items={dossier.icp.gaps} empty="" />
+                  </>
+                ) : null}
+              </article>
+            </div>
 
-                {/* Banner de Aviso Legal */}
-                <div className="mt-3 p-3 bg-slate-950 border border-slate-800 rounded text-[11px] text-slate-400 leading-relaxed">
-                  ⚠️ <strong>Regra Inviolável de Governança:</strong> A homologação pelo operador autoriza
-                  estritamente a <em>preparação e organização do material</em>. Disparos automáticos e contatos diretos
-                  externos permanecem tecnicamente bloqueados pelo policy engine do Growth Office.
+            <article className="ov-panel" aria-labelledby="dossier-diagnosis">
+              <div className="ov-panel-head">
+                <h3 id="dossier-diagnosis">Diagnóstico dos agentes</h3>
+                <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  {dossier.meridianDiagnosis?.simulated ? <StatusPill tone="info">Simulado</StatusPill> : null}
+                  {dossier.meridianDiagnosis?.model ? (
+                    <span className="ov-code">{dossier.meridianDiagnosis.model}</span>
+                  ) : null}
+                </span>
+              </div>
+              <div className="ov-columns">
+                <div>
+                  <h4>Fatos verificados</h4>
+                  <ItemList items={dossier.structuredQualification?.facts} empty="Nenhum fato registrado." />
+                </div>
+                <div>
+                  <h4>Inferências</h4>
+                  <ItemList items={dossier.structuredQualification?.inferences} empty="Nenhuma inferência registrada." />
+                </div>
+                <div>
+                  <h4>Recomendações</h4>
+                  <ItemList
+                    items={dossier.structuredQualification?.recommendations}
+                    empty="Nenhuma recomendação registrada."
+                  />
                 </div>
               </div>
+            </article>
 
-              {/* Botões de Ação Humana */}
-              <div className="pt-3 border-t border-slate-800 space-y-2">
-                {showRejectBox ? (
-                  <div className="space-y-2">
-                    <textarea
-                      placeholder="Motivo da rejeição ou orientações de revisão..."
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      className="w-full text-xs p-2 bg-slate-950 border border-slate-700 rounded text-slate-200 focus:outline-none"
-                      rows={2}
-                    />
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleDecision("rejected")}
-                        disabled={decisionLoading}
-                        className="px-3 py-1.5 bg-red-800 hover:bg-red-700 text-white rounded text-xs font-semibold"
-                      >
-                        Confirmar Rejeição
-                      </button>
-                      <button
-                        onClick={() => setShowRejectBox(false)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => handleDecision("approved")}
-                      disabled={decisionLoading || dossier.governance?.approvalStatus === "approved"}
-                      className={`flex-1 py-2 px-3 rounded text-xs font-bold transition-colors ${
-                        dossier.governance?.approvalStatus === "approved"
-                          ? "bg-slate-800 text-slate-500 cursor-not-allowed"
-                          : "bg-emerald-600 hover:bg-emerald-500 text-white"
-                      }`}
-                    >
-                      {dossier.governance?.approvalStatus === "approved"
-                        ? "Dossiê Já Homologado"
-                        : "Homologar Preparação de Dossiê"}
-                    </button>
-                    <button
-                      onClick={() => setShowRejectBox(true)}
-                      disabled={decisionLoading || dossier.governance?.approvalStatus === "approved"}
-                      className="py-2 px-3 bg-red-950/80 hover:bg-red-900 border border-red-800 text-red-200 rounded text-xs font-semibold"
-                    >
-                      Rejeitar / Revisar
-                    </button>
-                  </div>
-                )}
+            <article className="ov-panel" aria-labelledby="dossier-draft">
+              <div className="ov-panel-head">
+                <h3 id="dossier-draft">Rascunho de abordagem</h3>
+                <span className="ov-code">
+                  Canal: {CHANNEL_LABEL[dossier.beaconOutreach?.channel ?? ""] ?? dossier.beaconOutreach?.channel ?? "não definido"}
+                </span>
               </div>
-            </div>
+              {dossier.beaconOutreach?.text || dossier.beaconOutreach?.subject ? (
+                <div className="ov-draft">
+                  {dossier.beaconOutreach?.subject ? (
+                    <p className="ov-draft-subject">Assunto: {dossier.beaconOutreach.subject}</p>
+                  ) : null}
+                  {dossier.beaconOutreach?.text ? <p className="ov-draft-body">{dossier.beaconOutreach.text}</p> : null}
+                </div>
+              ) : (
+                <p className="ov-empty-line">Nenhum rascunho preparado para esta oportunidade.</p>
+              )}
+              <h4 style={{ margin: "16px 0 6px", fontSize: 13 }}>Alegações aprovadas usadas no rascunho</h4>
+              <ItemList items={dossier.beaconOutreach?.approvedClaims} empty="Nenhuma alegação aprovada vinculada." />
+              {dossier.beaconOutreach?.pendingClaims && dossier.beaconOutreach.pendingClaims.length > 0 ? (
+                <div style={{ marginTop: 12 }}>
+                  <Callout tone="warn" title="Alegações sem validação: não podem ser usadas">
+                    <ul>
+                      {dossier.beaconOutreach.pendingClaims.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  </Callout>
+                </div>
+              ) : null}
+            </article>
           </div>
+
+          <aside className="ov-panel ov-decision" aria-labelledby="dossier-governance">
+            <div className="ov-panel-head" style={{ marginBottom: 0 }}>
+              <h3 id="dossier-governance">Decisão do supervisor</h3>
+              {statusInfo ? <StatusPill tone={statusInfo.tone}>{statusInfo.label}</StatusPill> : null}
+            </div>
+
+            <dl className="ov-meta">
+              <dt>Próxima ação</dt>
+              <dd>{dossier.pledgeCommitments?.nextAction ?? "Não definida"}</dd>
+              <dt>Execuções</dt>
+              <dd className="is-num">{numberFmt.format(dossier.costsAndDuration?.runsCount ?? 0)}</dd>
+              <dt>Duração total</dt>
+              <dd className="is-num">{numberFmt.format(dossier.costsAndDuration?.totalDurationMs ?? 0)} ms</dd>
+              <dt>Custo</dt>
+              <dd className="is-num">{numberFmt.format(dossier.costsAndDuration?.totalCostUnits ?? 0)} unidades</dd>
+            </dl>
+
+            <Callout tone="info" title="Envio externo bloqueado">
+              <p>
+                Homologar autoriza só a preparação do material. Qualquer envio ou contato externo exige uma aprovação
+                humana própria.
+              </p>
+            </Callout>
+
+            {dossier.governance?.blockers && dossier.governance.blockers.length > 0 ? (
+              <Callout tone="warn" title="Pontos de atenção antes de decidir">
+                <ul>
+                  {dossier.governance.blockers.map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              </Callout>
+            ) : null}
+
+            {pendingDecision ? (
+              <form
+                className="ov-confirm"
+                aria-labelledby={`${justificationId}-title`}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void confirmDecision();
+                }}
+              >
+                <h4 id={`${justificationId}-title`}>{DECISION_COPY[pendingDecision].title}</h4>
+                <dl className="ov-meta">
+                  <dt>Ação</dt>
+                  <dd>{DECISION_COPY[pendingDecision].action}</dd>
+                  <dt>Destino</dt>
+                  <dd>{targetName}</dd>
+                  <dt>Efeito esperado</dt>
+                  <dd>{DECISION_COPY[pendingDecision].effect}</dd>
+                </dl>
+                <div className="ov-select-field">
+                  <label htmlFor={justificationId}>Sua justificativa (obrigatória)</label>
+                  <textarea
+                    id={justificationId}
+                    ref={justificationRef}
+                    className="ov-input"
+                    value={justification}
+                    onChange={(e) => setJustification(e.target.value)}
+                    required
+                    aria-describedby={`${justificationId}-hint`}
+                  />
+                  <p className="ov-field-hint" id={`${justificationId}-hint`}>
+                    Fica registrada na trilha de auditoria junto com a decisão.
+                  </p>
+                </div>
+                {decisionError ? (
+                  <ErrorState variant="compact" title="A decisão não foi registrada" message={decisionError} />
+                ) : null}
+                <div className="ov-decision-actions">
+                  <button
+                    type="submit"
+                    className={`btn small ${pendingDecision === "rejected" ? "danger" : ""}`}
+                    disabled={decisionLoading || justification.trim().length === 0}
+                  >
+                    {decisionLoading ? "Registrando…" : DECISION_COPY[pendingDecision].confirm}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn secondary small"
+                    onClick={() => setPendingDecision(null)}
+                    disabled={decisionLoading}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="ov-decision-actions">
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => openDecision("approved")}
+                  disabled={alreadyApproved}
+                >
+                  {alreadyApproved ? "Preparação já homologada" : "Homologar preparação"}
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary small"
+                  onClick={() => openDecision("rejected")}
+                  disabled={alreadyApproved}
+                >
+                  Rejeitar e pedir revisão
+                </button>
+              </div>
+            )}
+
+            {dossier.governance?.approvalId ? (
+              <TraceCodes
+                codes={[
+                  ["Aprovação", dossier.governance.approvalId],
+                  ["Oportunidade", dossier.opportunityId],
+                ]}
+              />
+            ) : null}
+          </aside>
         </div>
       )}
-    </div>
+    </section>
+  );
+}
+
+function ItemList({ items, empty }: { items: string[] | undefined; empty: string }) {
+  if (!items || items.length === 0) return empty ? <p className="ov-empty-line">{empty}</p> : null;
+  return (
+    <ul className="ov-list">
+      {items.map((it, i) => (
+        <li key={i}>{it}</li>
+      ))}
+    </ul>
   );
 }
 
 // =========================================================================
-// 3. PAINEL DE MÉTRICAS DO PILOTO (Onda 13 / Fase 06 / G180)
+// 3. MÉTRICAS DO PILOTO
 // =========================================================================
 
 export function PilotMetricsView() {
-  const [metrics, setMetrics] = useState<any>(null);
+  const [metrics, setMetrics] = useState<PilotMetrics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await api.getPilotMetrics();
+      const data = (await api.getPilotMetrics()) as PilotMetrics;
       setMetrics(data);
     } catch (e) {
-      console.error("Erro ao carregar métricas do piloto:", e);
+      setError(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
 
-  if (loading) {
-    return <div className="p-6 text-slate-400">Carregando indicadores do piloto supervisionado...</div>;
-  }
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
-  if (!metrics) {
-    return <div className="p-6 text-red-400">Não foi possível carregar o painel de métricas.</div>;
-  }
+  const meetings = metrics?.meetingsHeld;
+  const meetingsInfo = MEETINGS_STATUS[meetings?.status ?? "absent"] ?? MEETINGS_STATUS.absent!;
+  const funnel: Array<{ label: string; value: number; note: string }> = metrics
+    ? [
+        { label: "Leads recebidos", value: metrics.leadsReceived, note: "Sintéticos, com consentimento" },
+        { label: "Leads qualificados", value: metrics.leadsQualified, note: "Aderência ao perfil avaliada" },
+        { label: "Empresas mapeadas", value: metrics.targetCompaniesIdentified, note: "Aprovadas na prospecção" },
+        { label: "Oportunidades abertas", value: metrics.opportunitiesOpened, note: "No pipeline" },
+        { label: "Abordagens preparadas", value: metrics.outreachPrepared, note: "Rascunhos prontos" },
+        { label: "Abordagens homologadas", value: metrics.outreachApproved, note: "Com decisão humana" },
+        { label: "Reuniões propostas", value: metrics.meetingsProposed, note: "Retorno planejado" },
+        { label: "Reuniões realizadas", value: meetings?.count ?? 0, note: `Estado: ${meetingsInfo.label.toLowerCase()}` },
+      ]
+    : [];
+
+  const stages = Object.entries(metrics?.stageConversion ?? {});
+  const maxStage = Math.max(1, ...stages.map(([, n]) => n));
+  const isSimulated = metrics?.dataHonesty?.simulated ?? true;
+  const realDispatches = metrics?.dataHonesty?.externalDispatchesReal === true;
 
   return (
-    <div className="space-y-6">
-      {/* Cabeçalho */}
-      <div className="bg-slate-900 border border-slate-800 rounded-lg p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-100">Painel de Métricas do Piloto Supervisionado</h2>
-              <span className="text-xs px-2 py-0.5 rounded font-mono bg-cyan-900/40 text-cyan-300 border border-cyan-700/50">
-                Onda 13 / G180
-              </span>
-            </div>
-            <p className="text-sm text-slate-400 mt-1">
-              Indicadores operacionais de aquisição de clientes com estrita honestidade de estado (sem reuniões ou receitas fictícias).
-            </p>
+    <section className="ov-page" aria-labelledby="pilot-title" data-testid="pilot-metrics-view">
+      <header className="ov-head">
+        <div className="ov-head-text">
+          <h2 id="pilot-title">Métricas do piloto supervisionado</h2>
+          <p className="ov-lede">
+            Do lead recebido à reunião realizada, contado a partir dos registros do sistema. Nenhuma reunião ou receita é
+            inventada para preencher a tela.
+          </p>
+          <TraceCodes codes={[["Onda", "13"], ["Entrega", "G180"], ["Fase", "06"]]} />
+        </div>
+        {metrics ? (
+          <div className="ov-head-aside">
+            <StatusPill tone={isSimulated ? "info" : "ok"}>{isSimulated ? "Dados simulados" : "Dados reais"}</StatusPill>
+            <StatusPill tone={realDispatches ? "danger" : "neutral"}>
+              {realDispatches ? "Há envios externos reais" : "Nenhum envio externo real"}
+            </StatusPill>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-2.5 py-1 rounded font-mono bg-emerald-950 text-emerald-400 border border-emerald-800">
-              Operação Supervisionada
-            </span>
-            <span className="text-xs px-2.5 py-1 rounded font-mono bg-red-950 text-red-300 border border-red-800">
-              0 Envios Externos Reais
-            </span>
+        ) : null}
+      </header>
+
+      {loading && !metrics ? (
+        <LoadingState label="Carregando as métricas do piloto…" />
+      ) : error && !metrics ? (
+        <ErrorState title="Não foi possível carregar as métricas" message={error} onRetry={() => void loadData()} />
+      ) : metrics ? (
+        <>
+          {error ? (
+            <ErrorState variant="compact" title="A atualização falhou" message={error} onRetry={() => void loadData()} />
+          ) : null}
+
+          <section aria-labelledby="pilot-funnel-title" className="ov-stack" style={{ gap: 12 }}>
+            <h3 id="pilot-funnel-title" style={{ margin: 0, fontSize: 15 }}>
+              Funil do piloto
+            </h3>
+            <ol className="ov-funnel">
+              {funnel.map((step, i) => (
+                <li key={step.label}>
+                  <span className="ov-funnel-step" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="ov-funnel-label">{step.label}</span>
+                  <span className="ov-funnel-value">{numberFmt.format(step.value)}</span>
+                  <span className="ov-funnel-note">{step.note}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <div className="ov-grid">
+            <article className="ov-panel" aria-labelledby="pilot-stages-title">
+              <div className="ov-panel-head">
+                <h3 id="pilot-stages-title">Oportunidades por etapa</h3>
+              </div>
+              {stages.length === 0 ? (
+                <p className="ov-empty-line">Nenhuma oportunidade registrada.</p>
+              ) : (
+                <ul className="ov-bars">
+                  {stages.map(([stage, count]) => (
+                    <li key={stage} className={`ov-bar-row ${count === 0 ? "is-zero" : ""}`}>
+                      <span title={stage}>{stageLabel(stage)}</span>
+                      <span className="ov-bar-track" aria-hidden="true">
+                        <span className="ov-bar-fill" style={{ display: "block", width: `${(count / maxStage) * 100}%` }} />
+                      </span>
+                      <span className="ov-bar-count">{count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+
+            <article className="ov-panel" aria-labelledby="pilot-ai-title">
+              <div className="ov-panel-head">
+                <h3 id="pilot-ai-title">Consumo de IA e aprovações</h3>
+              </div>
+              <dl className="ov-meta">
+                <dt>Modo de operação</dt>
+                <dd className="is-num">{metrics.aiConsumption?.mode ?? "Não informado"}</dd>
+                <dt>Tokens consumidos</dt>
+                <dd className="is-num">{numberFmt.format(metrics.aiConsumption?.totalTokens ?? 0)}</dd>
+                <dt>Custo total</dt>
+                <dd className="is-num">{numberFmt.format(metrics.aiConsumption?.totalCostUnits ?? 0)} unidades</dd>
+                <dt>Aprovações pendentes</dt>
+                <dd className="is-num">{numberFmt.format(metrics.pendingApprovalsCount ?? 0)}</dd>
+              </dl>
+              {metrics.dataHonesty?.notes ? (
+                <div style={{ marginTop: 16 }}>
+                  <Callout tone="info" title="Compromisso de honestidade dos dados">
+                    <p>{metrics.dataHonesty.notes}</p>
+                  </Callout>
+                </div>
+              ) : null}
+            </article>
           </div>
-        </div>
-      </div>
-
-      {/* Grid de KPIs Principais */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Leads Recebidos</div>
-          <div className="text-2xl font-bold text-slate-100 mt-1">{metrics.leadsReceived}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Sintéticos com Consentimento</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Leads Qualificados</div>
-          <div className="text-2xl font-bold text-indigo-400 mt-1">{metrics.leadsQualified}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Aderência ICP avaliada</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Empresas Mapeadas</div>
-          <div className="text-2xl font-bold text-slate-100 mt-1">{metrics.targetCompaniesIdentified}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Central Scout homologada</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Oportunidades Abertas</div>
-          <div className="text-2xl font-bold text-cyan-400 mt-1">{metrics.opportunitiesOpened}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Pipeline Comercial ativo</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Abordagens Preparadas</div>
-          <div className="text-2xl font-bold text-slate-100 mt-1">{metrics.outreachPrepared}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Rascunhos do Beacon</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Abordagens Homologadas</div>
-          <div className="text-2xl font-bold text-emerald-400 mt-1">{metrics.outreachApproved}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Revisão humana autorizada</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Reuniões Propostas</div>
-          <div className="text-2xl font-bold text-amber-400 mt-1">{metrics.meetingsProposed}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Followup planejado</div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-4">
-          <div className="text-xs text-slate-400">Reuniões Realizadas</div>
-          <div className="text-2xl font-bold text-slate-400 mt-1 flex items-center gap-2">
-            <span>{metrics.meetingsHeld?.count ?? 0}</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 uppercase">
-              {metrics.meetingsHeld?.status ?? "absent"}
-            </span>
-          </div>
-          <div className="text-[11px] text-emerald-500/80 mt-1">Honestidade: 0 reuniões fictícias</div>
-        </div>
-      </div>
-
-      {/* Funil de Estágios e Consumo de IA */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Funil de Conversão */}
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3">
-          <h3 className="font-semibold text-slate-100 text-sm">📊 Distribuição por Estágio Comercial</h3>
-          <div className="space-y-2 text-xs">
-            {Object.entries(metrics.stageConversion || {}).map(([stage, count]: [string, any]) => (
-              <div key={stage} className="flex items-center justify-between p-2 rounded bg-slate-800/60 border border-slate-700/50">
-                <span className="font-mono text-slate-300">{stage}</span>
-                <span className="font-bold text-slate-100">{count}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Consumo de IA e Honestidade */}
-        <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-4">
-          <h3 className="font-semibold text-slate-100 text-sm">🤖 Consumo de IA e Governança de Estado</h3>
-
-          <div className="space-y-3 text-xs text-slate-300">
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Modo de Operação:</span>
-                <span className="font-mono text-cyan-400">{metrics.aiConsumption?.mode}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Tokens Consumidos:</span>
-                <span className="font-mono text-slate-200">{metrics.aiConsumption?.totalTokens}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Custo Total:</span>
-                <span className="font-mono text-emerald-400">{metrics.aiConsumption?.totalCostUnits} unidades</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Aprovações Pendentes:</span>
-                <span className="font-mono text-amber-400">{metrics.pendingApprovalsCount}</span>
-              </div>
-            </div>
-
-            <div className="p-3 bg-indigo-950/30 border border-indigo-800/50 rounded space-y-1">
-              <div className="font-semibold text-indigo-300 text-[11px] uppercase tracking-wider">
-                Compromisso de Honestidade (AGENTS.md Regra 07):
-              </div>
-              <p className="text-[11px] text-indigo-200/80 leading-relaxed">
-                {metrics.dataHonesty?.notes}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        </>
+      ) : null}
+    </section>
   );
 }

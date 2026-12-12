@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, setAuthToken, type CaptureInput, type SessionUser } from "./api";
+import { useFocusTrap } from "./components/ui/useFocusTrap";
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -86,7 +87,7 @@ export function LoginView({
           </div>
         )}
 
-        <button className="btn primary login-btn" disabled={busy} type="submit">
+        <button className="btn login-btn" disabled={busy} type="submit">
           {busy ? (
             <>
               <span className="spinner-sm" />
@@ -155,10 +156,12 @@ export function CaptureModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const trapRef = useFocusTrap<HTMLDivElement>(isOpen);
   if (!isOpen) return null;
 
   return (
     <div
+      ref={trapRef}
       className="modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -416,7 +419,7 @@ export function CaptureFormContent({ onDone }: { onDone?: () => void }) {
       )}
 
       <div className="form-actions">
-        <button className="btn primary submit-btn" disabled={busy} type="submit">
+        <button className="btn submit-btn" disabled={busy} type="submit">
           {busy ? (
             <>
               <span className="spinner-sm" />
@@ -471,7 +474,7 @@ export function PublicPortalView({
         <div className="hero-badge-wrap">
           <span className="pill-badge cyan">⚡ ECOSSISTEMA DE ALTA PERFORMANCE</span>
           <span className="pill-badge iris">CENTRO DE COMANDO COMERCIAL</span>
-          <span className="pill-badge gold">ONDA 14 · ISOLAMENTO 127.0.0.1</span>
+          <span className="pill-badge gold" title="Rastreabilidade: Onda 14 · isolamento 127.0.0.1">Ambiente local isolado</span>
         </div>
 
         <h1 className="hero-sales-title">
@@ -490,7 +493,7 @@ export function PublicPortalView({
             className="btn cta-modal-btn"
             onClick={() => setModalOpen(true)}
           >
-            <span>🚀 Solicitar Demonstração Operacional (Modal)</span>
+            <span>🚀 Solicitar demonstração operacional</span>
             <span className="btn-arrow">→</span>
           </button>
           <a href="#acesso" className="btn secondary">
@@ -659,7 +662,7 @@ export function PublicPortalView({
 
         <div className="agents-showcase-grid">
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(0, 212, 255, 0.12)", color: "#00D4FF" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(0, 212, 255, 0.12)", color: "var(--title-1)" }}>
               🔍
             </div>
             <div className="agent-info">
@@ -670,7 +673,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(139, 125, 255, 0.12)", color: "#8B7DFF" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(139, 125, 255, 0.12)", color: "var(--title-2)" }}>
               ⚖️
             </div>
             <div className="agent-info">
@@ -681,7 +684,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(255, 193, 7, 0.12)", color: "#FFC107" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(255, 193, 7, 0.12)", color: "var(--title-3)" }}>
               📢
             </div>
             <div className="agent-info">
@@ -692,7 +695,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(16, 185, 129, 0.12)", color: "#10B981" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(16, 185, 129, 0.12)", color: "var(--emerald-ink)" }}>
               🔄
             </div>
             <div className="agent-info">
@@ -703,7 +706,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(255, 45, 155, 0.12)", color: "#FF2D9B" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(255, 45, 155, 0.12)", color: "var(--magenta-ink)" }}>
               📅
             </div>
             <div className="agent-info">
@@ -714,7 +717,7 @@ export function PublicPortalView({
           </div>
 
           <div className="agent-showcase-card">
-            <div className="agent-avatar-box" style={{ background: "rgba(56, 189, 248, 0.12)", color: "#38BDF8" }}>
+            <div className="agent-avatar-box" style={{ background: "rgba(56, 189, 248, 0.12)", color: "var(--title-4)" }}>
               🛡️
             </div>
             <div className="agent-info">
@@ -826,7 +829,7 @@ export function PublicPortalView({
           onClick={() => setModalOpen(true)}
           style={{ fontSize: 15, padding: "14px 28px" }}
         >
-          <span>📋 Solicitar Demonstração Operacional Agora (Modal) ↗</span>
+          <span>📋 Solicitar demonstração operacional agora</span>
         </button>
       </section>
 

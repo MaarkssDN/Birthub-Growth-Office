@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { IconSearch } from "../icons/Icons";
 import { NAV_MODULES, type TabId } from "./navigation";
+import { useFocusTrap } from "../ui/useFocusTrap";
 
 export function CommandPalette({
   open,
@@ -12,6 +13,7 @@ export function CommandPalette({
   onSelectTab: (tab: TabId) => void;
 }) {
   const [query, setQuery] = useState("");
+  const trapRef = useFocusTrap<HTMLDivElement>(open);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const allItems = useMemo(
@@ -69,6 +71,7 @@ export function CommandPalette({
 
   return (
     <div
+      ref={trapRef}
       className="bh-cmd-backdrop"
       role="dialog"
       aria-modal="true"

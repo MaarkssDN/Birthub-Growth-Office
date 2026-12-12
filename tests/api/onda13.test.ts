@@ -93,6 +93,15 @@ describe("Onda 13 — Primeiro Piloto Comercial Supervisionado (G170-G183)", () 
     expect(dossier.structuredQualification.recommendations.length).toBeGreaterThan(0);
     expect(dossier.beaconOutreach.claimValidationOk).toBe(true);
 
+    // Homologação sem justificativa escrita é recusada.
+    const semMotivo = await app.inject({
+      method: "POST",
+      url: `/api/opportunities/${onboard.opportunity.id}/dossier/review`,
+      headers: headersApprover,
+      payload: { decision: "approved" },
+    });
+    expect(semMotivo.statusCode).toBe(400);
+
     // 4. G178/G179: Operador humano homologa preparação do dossiê (sem disparo externo)
     const reviewRes = await app.inject({
       method: "POST",

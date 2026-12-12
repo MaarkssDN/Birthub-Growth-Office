@@ -238,11 +238,19 @@ describe("API smoke (inject)", () => {
     });
     expect(forbidden.statusCode).toBe(403);
 
-    const ok = await app.inject({
+    const semMotivo = await app.inject({
       method: "POST",
       url: `/api/approvals/${id}/decision`,
       headers: h,
       payload: { decision: "approved" },
+    });
+    expect(semMotivo.statusCode).toBe(400);
+
+    const ok = await app.inject({
+      method: "POST",
+      url: `/api/approvals/${id}/decision`,
+      headers: h,
+      payload: { decision: "approved", reason: "Justificativa escrita pelo revisor no teste" },
     });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().missionStatus).toBe("completed");

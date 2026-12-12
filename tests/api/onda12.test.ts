@@ -298,7 +298,7 @@ describe("Onda 12 — ICP Dinâmico, Ativação Controlada, Inteligência Cooper
       method: "POST",
       url: `/api/scout/companies/${comp.id}/review`,
       headers: headersOp,
-      payload: { decision: "approved" },
+      payload: { decision: "approved", reason: "Justificativa escrita pelo revisor no teste" },
     });
 
     // Cria oportunidade comercial

@@ -1,0 +1,25 @@
+{
+  "deepLinkOpensScout": true,
+  "titleOnScout": "Scout · Birthub Growth Office",
+  "hashAfterPipelineClick": "#/pipeline",
+  "historyLength": 2,
+  "hashAfterBack": "#/scout",
+  "scoutAfterBack": true,
+  "hashAfterForward": "#/pipeline",
+  "titleAfterForward": "Pipeline · Birthub Growth Office",
+  "unknownHashFallsBackTo": "Cockpit Operacional · Birthub Growth Office",
+  "debounce": {
+    "requestsWhileTyping4Keys": 0,
+    "requestsAfterPause": 1,
+    "lastQuery": "/api/scout/companies?q=alfa&page=1&pageSize=10"
+  },
+  "modalOpen": true,
+  "focusInsideOnOpen": true,
+  "tabFromLastWrapsToFirst": true,
+  "shiftTabFromFirstWrapsToLast": true,
+  "modalClosedByEsc": true,
+  "focusReturnedToOpener": true,
+  "drawerFocusInside": true,
+  "drawerClosed": true,
+  "drawerFocusReturned": true
+}

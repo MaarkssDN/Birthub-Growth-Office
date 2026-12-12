@@ -1,0 +1,65 @@
+{
+  "steps": [
+    {
+      "demoRunStatus": 200
+    },
+    {
+      "navLabel": "Central de Aprovações, 1 pendente"
+    },
+    {
+      "navCountBadge": "1"
+    },
+    {
+      "navGroup": "Hub Central"
+    },
+    {
+      "sectionTitle": "Central de Aprovações"
+    },
+    {
+      "pendingCountText": "1 decisão pendente"
+    },
+    {
+      "firstRowText": "Revisão de RascunhoRascunho d724e2b4Códigosação: draft.reviewescopo: draft:d724e2b4-7d6b-42dc-85f3-d03be6781fcdmissão: 5f5b6c7b-44ec-4ce3-8681-ee23f2c9e3c7agent:beacon12/12/2026, 19:45:17Revisão human"
+    },
+    {
+      "approveBtnLabel": "Aprovar…"
+    },
+    {
+      "confirmFacts": [
+        "Ação proposta: Revisão de Rascunho",
+        "Destino: Rascunho d724e2b4",
+        "Efeito esperado: O rascunho fica marcado como aprovado. Ele não é enviado automaticamente."
+      ]
+    },
+    {
+      "confirmDisabledBeforeText": true
+    },
+    {
+      "textareaFocused": true
+    },
+    {
+      "textareaHasLabel": true
+    },
+    {
+      "textareaInitialValue": ""
+    },
+    {
+      "confirmDisabledAfterText": false
+    },
+    {
+      "apiStatusAfter": "approved"
+    },
+    {
+      "apiDecidedReasonMatchesTyped": true
+    },
+    {
+      "apiDecidedBy": "user:approver_1"
+    },
+    {
+      "noticeText": "Aprovação registrada na Central de Aprovações com a sua justificativa. Nenhum envio externo realizado."
+    },
+    {
+      "navCountAfter": "Central de Aprovações"
+    }
+  ]
+}

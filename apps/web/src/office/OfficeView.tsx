@@ -91,13 +91,19 @@ export function OfficeView({
       <div className="office-wrap">
         <div className="office-stage">
           {gl ? (
-            <OfficeScene
-              colorsByAgent={colorsByAgent}
-              agentVisuals={visualMap}
-              selectedAgent={selected ?? undefined}
-              onSelectAgent={setSelected}
-              selectedMission={selVisual?.correlationId?.slice(0, 8)}
-            />
+            <div
+              className="office-canvas"
+              role="img"
+              aria-label="Cena 3D do escritório com a estação de cada agente. A lista de agentes ao lado traz as mesmas informações e funciona pelo teclado."
+            >
+              <OfficeScene
+                colorsByAgent={colorsByAgent}
+                agentVisuals={visualMap}
+                selectedAgent={selected ?? undefined}
+                onSelectAgent={setSelected}
+                selectedMission={selVisual?.correlationId?.slice(0, 8)}
+              />
+            </div>
           ) : (
             <div className="office-nogl">
               <b>WebGL indisponível neste dispositivo</b>

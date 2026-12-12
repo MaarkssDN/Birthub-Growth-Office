@@ -1,0 +1,93 @@
+import { JSDOM } from "/tmp/verify/node_modules/jsdom/lib/api.js";
+const dom = new JSDOM("<!doctype html><html class='dark' data-theme='dark'><body><div id='root'></div></body></html>", { url: "http://127.0.0.1:4180/#/scout", pretendToBeVisual: true });
+for (const k of ["window", "document", "navigator", "HTMLElement", "Node", "sessionStorage", "localStorage", "HTMLTextAreaElement", "HTMLInputElement", "Event", "KeyboardEvent", "MouseEvent", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "history", "location"]) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
+dom.window.matchMedia = dom.window.matchMedia || ((q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+globalThis.matchMedia = dom.window.matchMedia;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const BASE = "http://127.0.0.1:4199";
+const ROLE = "operator";
+const realFetch = globalThis.fetch;
+const hdr = { "x-bgo-user": `user:${ROLE}_1`, "x-bgo-role": ROLE };
+const calls = [];
+globalThis.fetch = (url, init = {}) => {
+  if (String(url).endsWith("/api/auth/me")) return Promise.resolve(new Response(JSON.stringify({ user: { id: `${ROLE}_1`, email: "harness@bgo.local", name: "Harness", role: ROLE } }), { status: 200, headers: { "content-type": "application/json" } }));
+  calls.push(String(url));
+  return realFetch(BASE + url, { ...init, headers: { ...(init.headers || {}), ...hdr } });
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const out = {};
+const { createRoot, act, createElement, App } = await import("/tmp/verify/bundle-app.mjs");
+const host = document.getElementById("root");
+const root = createRoot(host);
+await act(async () => root.render(createElement(App)));
+const settle = async (n = 15) => { for (let i = 0; i < n; i++) await act(async () => { await sleep(100); }); };
+await settle(20);
+// ---- URL própria por aba
+out.deepLinkOpensScout = !!host.querySelector("[data-testid=scout-companies-table]");
+out.titleOnScout = document.title;
+const nav = (re) => [...host.querySelectorAll("button.sidebar-nav-card")].find((b) => re.test(b.getAttribute("aria-label") || b.textContent));
+await act(async () => nav(/^Pipeline/).click());
+await settle(10);
+out.hashAfterPipelineClick = location.hash;
+out.historyLength = history.length;
+await act(async () => { history.back(); });
+await settle(10);
+out.hashAfterBack = location.hash;
+out.scoutAfterBack = !!host.querySelector("[data-testid=scout-companies-table]");
+await act(async () => { history.forward(); });
+await settle(10);
+out.hashAfterForward = location.hash;
+out.titleAfterForward = document.title;
+await act(async () => { location.hash = "#/aba-inexistente"; });
+await settle(5);
+out.unknownHashFallsBackTo = document.title;
+await act(async () => nav(/^Scout/).click());
+await settle(10);
+// ---- Debounce
+const search = host.querySelector("input[aria-label^='Buscar empresa']");
+const before = calls.filter((u) => u.includes("/api/scout/companies?")).length;
+for (const t of ["a", "al", "alf", "alfa"]) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(search, t);
+    search.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+  await act(async () => { await sleep(60); });
+}
+const duringTyping = calls.filter((u) => u.includes("/api/scout/companies?")).length - before;
+await settle(6);
+const listCalls = calls.filter((u) => u.includes("/api/scout/companies?")).slice(before);
+out.debounce = { requestsWhileTyping4Keys: duringTyping, requestsAfterPause: listCalls.length, lastQuery: listCalls.at(-1) };
+// ---- Foco preso no modal (ICP)
+await act(async () => nav(/^ICP/).click());
+await settle(10);
+const opener = [...host.querySelectorAll("button")].find((b) => b.textContent.includes("Novo Perfil ICP"));
+opener.focus();
+await act(async () => opener.click());
+await settle(3);
+const dialog = host.querySelector("[role=dialog][aria-labelledby=o12-icp-modal-title]");
+out.modalOpen = !!dialog;
+out.focusInsideOnOpen = dialog?.contains(document.activeElement);
+const focusables = [...dialog.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])")];
+focusables.at(-1).focus();
+const tab = (shift) => act(async () => { document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Tab", shiftKey: shift, bubbles: true, cancelable: true })); });
+await tab(false);
+out.tabFromLastWrapsToFirst = document.activeElement === focusables[0];
+await tab(true);
+out.shiftTabFromFirstWrapsToLast = document.activeElement === focusables.at(-1);
+await act(async () => { window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+await settle(3);
+out.modalClosedByEsc = !host.querySelector("[role=dialog][aria-labelledby=o12-icp-modal-title]");
+out.focusReturnedToOpener = document.activeElement === opener;
+// ---- Gaveta mobile
+const menuBtn = host.querySelector(".bh-mobile-menu-btn");
+menuBtn.focus();
+await act(async () => menuBtn.click());
+await settle(3);
+const drawer = host.querySelector(".bh-mobile-drawer-backdrop");
+out.drawerFocusInside = drawer?.contains(document.activeElement);
+await act(async () => { window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+await settle(3);
+out.drawerClosed = !host.querySelector(".bh-mobile-drawer-backdrop");
+out.drawerFocusReturned = document.activeElement === menuBtn;
+console.log(JSON.stringify(out, null, 2));
+process.exit(0);

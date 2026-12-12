@@ -1,0 +1,50 @@
+{
+  "readiness": {
+    "headings": [
+      "H2:Prontidão comercial da oferta",
+      "H3:Proposta de Valor Central",
+      "H3:Funcionalidades Comercializáveis",
+      "H3:Diferenciais Comprováveis",
+      "H3:Público-Alvo e Segmentação",
+      "H3:Materiais de Apresentação e Decks",
+      "H3:Roteiros de Demonstração Homologados",
+      "H3:Condições Comerciais e Modelos de Preço",
+      "H3:Termos Contratuais Homologados",
+      "H3:Respostas a Objeções Aprovadas"
+    ],
+    "states": [],
+    "buttons": [],
+    "undefinedClasses": [],
+    "unlabeledInputs": 0,
+    "rawCodesInMainLabels": false,
+    "textSample": "Prontidão comercial da ofertaO que da oferta, dos materiais, dos roteiros e das alegações já tem evidência aprovada, e o que ainda impede qualquer abordagem.RastreabilidadeOnda:13Entrega:G171Fase:02Prontidão100%Categorias prontas9/9Pronto para abordagemAlegações sem validação: não usar em abordagens até serem aprovadasIntegração Automática com Cartórios ExtrajudiciaisGarantia de Conversão Comercial de 80% em 30 DiasProposta de Valor CentralHomologadaGovernança e Inteligência Integrada de AtivosAprovadoAbrir evidência de Governança e Inteligência Integrada de Ativos (abre em nova aba)1 aprovado"
+  },
+  "dossier": {
+    "headings": [
+      "H2:Ficha consolidada da oportunidade",
+      "H3:Nenhuma oportunidade aberta"
+    ],
+    "states": [
+      "canonical-empty-state"
+    ],
+    "buttons": [],
+    "undefinedClasses": [],
+    "unlabeledInputs": 0,
+    "rawCodesInMainLabels": false,
+    "textSample": "Ficha consolidada da oportunidadeTudo o que os agentes reuniram sobre uma oportunidade, em um lugar, para a revisão humana: fatos verificados, inferências, recomendações e o rascunho de abordagem.RastreabilidadeOnda:13Entregas:G176 a G178Fase:05Nenhuma oportunidade abertaQuando uma empresa ou lead virar oportunidade no pipeline, a ficha consolidada aparece aqui."
+  },
+  "pilot_metrics": {
+    "headings": [
+      "H2:Métricas do piloto supervisionado",
+      "H3:Funil do piloto",
+      "H3:Oportunidades por etapa",
+      "H3:Consumo de IA e aprovações"
+    ],
+    "states": [],
+    "buttons": [],
+    "undefinedClasses": [],
+    "unlabeledInputs": 0,
+    "rawCodesInMainLabels": false,
+    "textSample": "Métricas do piloto supervisionadoDo lead recebido à reunião realizada, contado a partir dos registros do sistema. Nenhuma reunião ou receita é inventada para preencher a tela.RastreabilidadeOnda:13Entrega:G180Fase:06Dados simuladosNenhum envio externo realFunil do piloto01Leads recebidos0Sintéticos, com consentimento02Leads qualificados0Aderência ao perfil avaliada03Empresas mapeadas0Aprovadas na prospecção04Oportunidades abertas0No pipeline05Abordagens preparadas0Rascunhos prontos06Abordagens homologadas0Com decisão humana07Reuniões propostas0Retorno planejado08Reuniões realizadas0Estado: sem"
+  }
+}

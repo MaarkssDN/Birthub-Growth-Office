@@ -179,6 +179,13 @@ html.dark {
   --info: #3B82F6;
   --on-brand: #0D0D0D;
 
+  /* Tinta de estado: cor de texto legível (AA) para estados sobre a superfície */
+  --brand-ink: #00D4FF;
+  --ok-ink: #4ADE80;
+  --warn-ink: #FFC107;
+  --danger-ink: #F87171;
+  --info-ink: #A59BFF;
+
   --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.65);
   --focus-ring: 2px solid #00D4FF;
@@ -223,6 +230,13 @@ html.light {
   --critical: #DC2626;
   --info: #2563EB;
   --on-brand: #F8FAFC;
+
+  /* Tinta de estado no tema claro: variantes escurecidas (≥ 4.5:1 sobre #FFFFFF e #F4F7FB) */
+  --brand-ink: #0369A1;
+  --ok-ink: #166534;
+  --warn-ink: #92400E;
+  --danger-ink: #B91C1C;
+  --info-ink: #6D28D9;
 
   --shadow-card: 0 6px 20px rgba(15, 23, 42, 0.06);
   --shadow-elevated: 0 14px 32px rgba(15, 23, 42, 0.12);

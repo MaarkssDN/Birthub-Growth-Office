@@ -1,0 +1,261 @@
+/* ==========================================================================
+   Telas operacionais do Hub: Prontidão comercial, Ficha consolidada e
+   Métricas do piloto. Usa apenas tokens de official-identity.css.
+   ========================================================================== */
+
+.ov-page { display: flex; flex-direction: column; gap: 28px; }
+
+/* Cabeçalho da tela ------------------------------------------------------- */
+.ov-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ov-head-text { min-width: 0; flex: 1 1 420px; }
+.ov-head h2 { margin: 0; text-wrap: balance; }
+.ov-lede { margin: 6px 0 0; max-width: 70ch; color: var(--ink-2); font-size: 14px; }
+.ov-head-aside { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+
+/* Rastreabilidade: códigos internos ficam aqui, fora do rótulo principal --- */
+.ov-trace { margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.ov-trace summary {
+  cursor: pointer;
+  width: fit-content;
+  border-radius: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-input);
+}
+.ov-trace summary:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset, 2px); }
+.ov-trace dl { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
+.ov-trace dt { display: inline; }
+.ov-trace dd { display: inline; margin: 0 0 0 4px; font-family: var(--font-mono); color: var(--ink); }
+
+/* Estado (pílula com ponto) ---------------------------------------------- */
+.ov-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: transparent;
+}
+.ov-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.ov-status.is-ok { color: var(--ok-ink); background: color-mix(in srgb, var(--ok-ink) 10%, transparent); }
+.ov-status.is-warn { color: var(--warn-ink); background: color-mix(in srgb, var(--warn-ink) 10%, transparent); }
+.ov-status.is-danger { color: var(--danger-ink); background: color-mix(in srgb, var(--danger-ink) 10%, transparent); }
+.ov-status.is-info { color: var(--info-ink); background: color-mix(in srgb, var(--info-ink) 10%, transparent); }
+
+/* Número de destaque com rótulo ------------------------------------------ */
+.ov-figure { display: flex; flex-direction: column; gap: 2px; }
+.ov-figure-label { font-size: 12px; color: var(--ink-2); }
+.ov-figure-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Avisos (bloqueio, pendência, informação) -------------------------------- */
+.ov-callout {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+}
+.ov-callout > svg { grid-row: span 2; margin-top: 2px; }
+.ov-callout-title { margin: 0; font-weight: 700; font-size: 13px; }
+.ov-callout ul { margin: 4px 0 0; padding-left: 18px; }
+.ov-callout li + li { margin-top: 2px; }
+.ov-callout p { margin: 0; }
+.ov-callout.is-danger { border-color: color-mix(in srgb, var(--danger-ink) 45%, transparent); background: color-mix(in srgb, var(--danger-ink) 8%, var(--surface)); }
+.ov-callout.is-danger > svg, .ov-callout.is-danger .ov-callout-title { color: var(--danger-ink); }
+.ov-callout.is-warn { border-color: color-mix(in srgb, var(--warn-ink) 45%, transparent); background: color-mix(in srgb, var(--warn-ink) 8%, var(--surface)); }
+.ov-callout.is-warn > svg, .ov-callout.is-warn .ov-callout-title { color: var(--warn-ink); }
+.ov-callout.is-info { border-color: color-mix(in srgb, var(--info-ink) 40%, transparent); background: color-mix(in srgb, var(--info-ink) 7%, var(--surface)); }
+.ov-callout.is-info > svg, .ov-callout.is-info .ov-callout-title { color: var(--info-ink); }
+.ov-callout.is-ok { border-color: color-mix(in srgb, var(--ok-ink) 40%, transparent); background: color-mix(in srgb, var(--ok-ink) 7%, var(--surface)); }
+.ov-callout.is-ok > svg, .ov-callout.is-ok .ov-callout-title { color: var(--ok-ink); }
+.ov-callout-dismiss { grid-column: 2; justify-self: start; margin-top: 6px; }
+
+/* Painéis ---------------------------------------------------------------- */
+.ov-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.ov-split { display: grid; gap: 20px; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
+@media (max-width: 960px) { .ov-split { grid-template-columns: minmax(0, 1fr); } }
+.ov-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.ov-panel {
+  min-width: 0;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+.ov-panel.is-attention { border-color: color-mix(in srgb, var(--warn-ink) 40%, transparent); }
+.ov-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; }
+.ov-panel-head h3 { margin: 0; font-size: 15px; }
+.ov-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.ov-code { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); }
+
+/* Lista de verificação --------------------------------------------------- */
+.ov-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ov-checklist li { padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+.ov-checklist li:first-child { border-top: 0; padding-top: 0; }
+.ov-check-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ov-check-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+.ov-evidence { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; max-width: 100%; }
+.ov-evidence a { color: var(--brand-ink); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.ov-evidence a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.ov-evidence.is-missing { color: var(--warn-ink); }
+
+/* Pares rótulo/valor ----------------------------------------------------- */
+.ov-meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.ov-meta dt { color: var(--ink-2); }
+.ov-meta dd { margin: 0; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.ov-meta .is-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Listas de conteúdo do diagnóstico -------------------------------------- */
+.ov-columns { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.ov-columns h4 { margin: 0 0 8px; font-size: 13px; }
+.ov-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink); }
+.ov-list li + li { margin-top: 4px; }
+.ov-empty-line { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+/* Rascunho de mensagem --------------------------------------------------- */
+.ov-draft {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.ov-draft-subject { margin: 0 0 8px; font-weight: 600; color: var(--ink); }
+.ov-draft-body { margin: 0; white-space: pre-wrap; color: var(--ink); line-height: 1.6; max-width: 72ch; }
+
+/* Formulários das telas ---------------------------------------------------- */
+.ov-select-field { display: flex; flex-direction: column; gap: 4px; min-width: min(100%, 280px); }
+.ov-select-field label { font-size: 12px; color: var(--ink-2); }
+.ov-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-input);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.ov-input:focus-visible { outline: var(--focus-ring); outline-offset: 1px; border-color: transparent; }
+textarea.ov-input { resize: vertical; min-height: 84px; line-height: 1.5; }
+
+/* Confirmação de decisão ------------------------------------------------- */
+.ov-decision { display: flex; flex-direction: column; gap: 14px; }
+.ov-decision-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ov-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+}
+.ov-confirm h4 { margin: 0; font-size: 14px; }
+.ov-field-hint { margin: 0; font-size: 12px; color: var(--ink-2); }
+
+/* Funil do piloto -------------------------------------------------------- */
+.ov-funnel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+.ov-funnel li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.ov-funnel li:nth-child(4n) { border-right: 0; }
+.ov-funnel li:nth-last-child(-n + 4) { border-bottom: 0; }
+.ov-funnel-step { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); }
+.ov-funnel-label { font-size: 13px; color: var(--ink); font-weight: 600; }
+.ov-funnel-value {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ov-funnel-note { font-size: 12px; color: var(--ink-2); }
+@media (max-width: 860px) {
+  .ov-funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-funnel li:nth-child(4n) { border-right: 1px solid var(--border-subtle); }
+  .ov-funnel li:nth-child(2n) { border-right: 0; }
+  .ov-funnel li:nth-last-child(-n + 4) { border-bottom: 1px solid var(--border-subtle); }
+  .ov-funnel li:nth-last-child(-n + 2) { border-bottom: 0; }
+}
+
+/* Distribuição por etapa ------------------------------------------------- */
+.ov-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ov-bar-row { display: grid; grid-template-columns: minmax(120px, 11rem) 1fr 3ch; align-items: center; gap: 12px; font-size: 13px; }
+.ov-bar-track { height: 8px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+.ov-bar-fill { height: 100%; border-radius: inherit; background: var(--brand); }
+.ov-bar-count { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.ov-bar-row.is-zero .ov-bar-count, .ov-bar-row.is-zero span:first-child { color: var(--ink-2); }
+
+/* Texto só para leitores de tela */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

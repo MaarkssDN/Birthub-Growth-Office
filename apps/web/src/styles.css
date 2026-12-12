@@ -1,4 +1,5 @@
 @import "./styles/official-identity.css";
+@import "./styles/operations-views.css";
 
 :root {
   --cyan-glow: rgba(0, 212, 255, 0.25);

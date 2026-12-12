@@ -1,0 +1,21 @@
+{
+  "catalogTitle": "Catálogo de personas: 140 cadastradas",
+  "catalogRows": 140,
+  "filterLabels": [
+    "Todas 140 [true]",
+    "Ativas 47 [false]",
+    "Pilar 28 [false]",
+    "Comercial 28 [false]",
+    "Canal 28 [false]",
+    "Supervisão 28 [false]",
+    "Operations 28 [false]"
+  ],
+  "searchCount": "Mostrando 11 de 140 personas",
+  "searchRows": 11,
+  "afterCanalFilter": "Mostrando 2 de 140 personas",
+  "emptyRow": "Nenhuma persona corresponde à busca e ao filtro.",
+  "agentsTitle": "Agentes ativos: 47 de 140 cadastrados",
+  "agentCards": 47,
+  "awaitingCount": "Mostrando 10 de 47 agentes ativos",
+  "awaitingCards": 10
+}

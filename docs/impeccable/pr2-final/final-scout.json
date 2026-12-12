@@ -1,0 +1,70 @@
+{
+  "steps": [
+    {
+      "importStatus": 200
+    },
+    {
+      "navFound": true
+    },
+    {
+      "approveConfirmRow": true
+    },
+    {
+      "approveFacts": [
+        "Ação: Aprovar a empresa na Central Scout",
+        "Destino: ALFA SISTEMAS B2B LTDA (CNPJ 11222333000181)",
+        "Efeito esperado: A empresa fica liberada para virar oportunidade comercial. Nenhum contato é feito."
+      ]
+    },
+    {
+      "textareaFocused": true
+    },
+    {
+      "textareaEmpty": true
+    },
+    {
+      "confirmDisabledBefore": true
+    },
+    {
+      "apiCalledBeforeConfirm": "pending"
+    },
+    {
+      "confirmDisabledAfter": false
+    },
+    {
+      "alfaStatusAfter": "approved"
+    },
+    {
+      "auditReasonMatches": true
+    },
+    {
+      "confirmRowClosed": true
+    },
+    {
+      "rejectFacts": [
+        "Ação: Rejeitar a empresa na Central Scout",
+        "Destino: BETA ANALYTICS SOFTWARE S.A. (CNPJ 11444777000161)",
+        "Efeito esperado: A empresa não segue para prospecção e não pode virar oportunidade."
+      ]
+    },
+    {
+      "rejectDanger": "btn small danger"
+    },
+    {
+      "betaStillPendingAfterCancel": "pending"
+    },
+    {
+      "promoteFacts": [
+        "Ação: Criar oportunidade comercial a partir da empresa",
+        "Destino: Pipeline comercial · ALFA SISTEMAS B2B LTDA (CNPJ 11222333000181)",
+        "Efeito esperado: A oportunidade entra no primeiro estágio do Pipeline com score 86/100. Nenhum contato pessoal é criado."
+      ]
+    },
+    {
+      "alfaOpportunity": "criada"
+    },
+    {
+      "notice": "Importar empresas (CSV autorizado)Cole o CSV com colunas cnpj, razao_social (recomendado: nome_fantasia, cnae, porte, situacao, municipio, uf). CNPJ validado po"
+    }
+  ]
+}

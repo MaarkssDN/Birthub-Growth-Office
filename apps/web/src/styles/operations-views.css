@@ -282,3 +282,25 @@ tr.is-deciding > td { border-bottom-color: transparent; }
   border: 0;
 }
 .ov-trace-compact { margin: -2px 0 8px; }
+
+/* Busca e filtros de listas longas (catálogo e agentes ativos) ------------- */
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+.list-search { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; max-width: 420px; }
+.list-search-count { margin: 0; font-size: 12px; }
+.list-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-filters .btn[aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--brand-ink);
+  background: var(--surface-2);
+}
+.list-filter-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  margin-left: 4px;
+}

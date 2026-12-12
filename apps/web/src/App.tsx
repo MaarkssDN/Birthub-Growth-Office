@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useAsync } from "./hooks";
+import { useAsync, useDebouncedValue } from "./hooks";
 import { api, setAuthToken, type Approval, type AuditItem, type CatalogAgent, type EventItem, type SessionUser } from "./api";
 import { PublicPortalView, CaptureModal } from "./views";
 import { CostsView, PipelineView, ScoutView } from "./scout";
@@ -235,28 +235,90 @@ function Dashboard({ onRunDemo, running }: { onRunDemo: () => void; running: boo
   );
 }
 
+// Busca local por nome, código, papel ou estação. Pensada para catálogos com centenas de agentes.
+function matchesAgentQuery(q: string, ...fields: (string | undefined)[]) {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return fields.some((f) => f?.toLowerCase().includes(needle));
+}
+
+function ListSearch({ id, label, value, onChange, shown, total, noun }: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  shown: number;
+  total: number;
+  noun: string;
+}) {
+  return (
+    <div className="list-search">
+      <label className="field-label" htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="search"
+        className="ov-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Nome, código ou papel"
+        aria-describedby={`${id}-count`}
+      />
+      <p className="muted list-search-count" id={`${id}-count`} aria-live="polite">
+        Mostrando {shown} de {total} {noun}
+      </p>
+    </div>
+  );
+}
+
 function AgentsView() {
   const agents = useAsync(() => api.agents());
   const catalog = useAsync(() => api.catalog());
+  const [query, setQuery] = useState("");
+  const [stateFilter, setStateFilter] = useState<"all" | "awaiting" | "working">("all");
+  const debouncedQuery = useDebouncedValue(query, 200);
   const registered = catalog.data?.agents.length;
+  const all = agents.data ?? [];
   const activeCount = agents.data?.length;
   const title =
     activeCount !== undefined && registered !== undefined
       ? `Agentes ativos: ${activeCount} de ${registered} cadastrados`
       : "Agentes ativos";
+  const visible = all.filter((a) => {
+    if (stateFilter === "awaiting" && !a.visual.awaitingApproval) return false;
+    if (stateFilter === "working" && a.visual.state === "idle") return false;
+    return matchesAgentQuery(debouncedQuery, a.displayName, a.agentId, a.summary, a.station);
+  });
+  const STATE_FILTERS = [
+    { id: "all", label: "Todos", count: all.length },
+    { id: "working", label: "Em atividade", count: all.filter((a) => a.visual.state !== "idle").length },
+    { id: "awaiting", label: "Aguardando aprovação", count: all.filter((a) => a.visual.awaitingApproval).length },
+  ] as const;
   return (
     <Section title={title}>
       <OperationalStateContainer
         loading={agents.loading}
         error={agents.error}
-        isEmpty={(agents.data ?? []).length === 0}
+        isEmpty={all.length === 0}
         emptyTitle="Nenhum agente disponível"
         emptyDescription="Aguardando conexão com a API local (pnpm dev:api)."
         onRetry={agents.reload}
         lastUpdated={agents.lastUpdated}
       >
+        <div className="list-toolbar">
+          <ListSearch id="agents-search" label="Buscar agente ativo" value={query} onChange={setQuery} shown={visible.length} total={all.length} noun="agentes ativos" />
+          <div className="list-filters" role="group" aria-label="Filtrar por estado">
+            {STATE_FILTERS.map((f) => (
+              <button key={f.id} type="button" className="btn secondary small" aria-pressed={stateFilter === f.id} onClick={() => setStateFilter(f.id)}>
+                {f.label} <span className="list-filter-count">{f.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {visible.length === 0 && (
+          <p className="muted" role="status">Nenhum agente ativo corresponde à busca e ao filtro.</p>
+        )}
         <div className="grid cols-3">
-          {(agents.data ?? []).map((a) => (
+          {visible.map((a) => (
             <div className="card bh-platform-card agent-card" key={a.agentId} data-accent="iris" style={{ ["--agent-color" as string]: "var(--iris)" }}>
               <h3>
                 {a.displayName} <span className="mono muted">{a.agentId}</span>
@@ -825,30 +887,49 @@ function ApprovalsView({
   );
 }
 
+const LAYER_LABEL: Record<string, string> = {
+  pillar: "Pilar",
+  commercial: "Comercial",
+  channel: "Canal",
+  supervision: "Supervisão",
+};
+
+// Camada nova sem rótulo cadastrado aparece com a primeira letra maiúscula, sem quebrar a tela.
+const layerLabel = (layer: string) => LAYER_LABEL[layer] ?? layer.charAt(0).toUpperCase() + layer.slice(1);
+
 function CatalogView() {
   const catalog = useAsync(() => api.catalog());
-  const [filter, setFilter] = useState<"all" | "active" | "pillar" | "commercial" | "channel" | "supervision">("all");
-  const agents = (catalog.data?.agents ?? []).filter((a: CatalogAgent) => {
-    if (filter === "all") return true;
-    if (filter === "active") return a.active;
-    return a.layer === filter;
-  });
+  const [filter, setFilter] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
+  const allAgents = catalog.data?.agents ?? [];
   const personas = catalog.data?.personas ?? [];
   const roleOf = (id: string) => personas.find((p) => p.id === id)?.role ?? "";
+  // Camadas vêm do próprio catálogo: novas camadas aparecem sem mudar o código.
+  const layers = Array.from(new Set(allAgents.map((a) => a.layer)));
+  const filters = [
+    { id: "all", label: "Todas", count: allAgents.length },
+    { id: "active", label: "Ativas", count: allAgents.filter((a) => a.active).length },
+    ...layers.map((l) => ({ id: l, label: layerLabel(l), count: allAgents.filter((a) => a.layer === l).length })),
+  ];
+  const agents = allAgents.filter((a: CatalogAgent) => {
+    if (filter === "active" && !a.active) return false;
+    if (filter !== "all" && filter !== "active" && a.layer !== filter) return false;
+    return matchesAgentQuery(debouncedQuery, a.displayName, a.agentId, roleOf(a.agentId), a.layer);
+  });
+  const total = catalog.data?.meta.total;
   return (
     <div>
-      <Section title={`Catálogo de personas: ${catalog.data?.meta.total ?? 29} cadastradas`}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          {(["all", "active", "pillar", "commercial", "channel", "supervision"] as const).map((f) => (
-            <button
-              key={f}
-              className="btn secondary small"
-              onClick={() => setFilter(f)}
-              style={filter === f ? { borderColor: "var(--cyan)", color: "var(--cyan)" } : {}}
-            >
-              {f}
-            </button>
-          ))}
+      <Section title={total !== undefined ? `Catálogo de personas: ${total} cadastradas` : "Catálogo de personas"}>
+        <div className="list-toolbar">
+          <ListSearch id="catalog-search" label="Buscar persona" value={query} onChange={setQuery} shown={agents.length} total={allAgents.length} noun="personas" />
+          <div className="list-filters" role="group" aria-label="Filtrar por camada">
+            {filters.map((f) => (
+              <button key={f.id} type="button" className="btn secondary small" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label} <span className="list-filter-count">{f.count}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <div className="table-wrap">
           <table>
@@ -862,6 +943,11 @@ function CatalogView() {
               </tr>
             </thead>
             <tbody>
+              {agents.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="muted">Nenhuma persona corresponde à busca e ao filtro.</td>
+                </tr>
+              )}
               {agents.map((a) => (
                 <tr key={a.agentId}>
                   <td className="mono">{a.agentId}</td>
@@ -870,7 +956,7 @@ function CatalogView() {
                   </td>
                   <td className="muted">{roleOf(a.agentId)}</td>
                   <td>
-                    <span className="badge iris">{a.layer}</span>
+                    <span className="badge iris">{layerLabel(a.layer)}</span>
                   </td>
                   <td>
                     {a.active ? (

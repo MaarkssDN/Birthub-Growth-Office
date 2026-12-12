@@ -968,6 +968,7 @@ input::placeholder, textarea::placeholder {
 .office-wrap { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
 .office-stage { position: relative; border: 1px solid var(--line, #232a3a); border-radius: 14px; overflow: hidden; background: #0a0c12; min-height: 480px; }
 .office-stage canvas { display: block; }
+.office-canvas { position: absolute; inset: 0; }
 .office-hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
 .office-hud .btn { pointer-events: auto; }
 .office-notice { position: absolute; bottom: 10px; left: 10px; right: 10px; background: rgba(10,12,18,.85); border: 1px solid var(--cyan); border-radius: 10px; padding: 8px 12px; font-size: 12px; }

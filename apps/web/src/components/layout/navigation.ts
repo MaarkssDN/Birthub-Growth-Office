@@ -151,7 +151,7 @@ export const NAV_MODULES: NavModuleGroup[] = [
     items: [
       {
         id: "agents",
-        label: "Agentes (6)",
+        label: "Agentes ativos",
         description: "Equipe ativa e níveis de autonomia",
         icon: (p) => createElement(IconSpark, p),
       },
@@ -163,7 +163,7 @@ export const NAV_MODULES: NavModuleGroup[] = [
       },
       {
         id: "catalog",
-        label: "Catálogo 29",
+        label: "Catálogo de personas",
         description: "Catálogo canônico das 29 personas",
         icon: (p) => createElement(IconUsers, p),
       },

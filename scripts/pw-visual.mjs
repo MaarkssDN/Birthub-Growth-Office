@@ -51,7 +51,7 @@ await shot("desktop-login-pipeline", 1440, 900, async (page) => {
   await page.waitForSelector("text=pw@qa.com", { timeout: 5000 });
   ok("desktop lead real visível", await page.locator("text=REAL").count() > 0);
   ok("desktop selo SIMULAÇÃO presente", await page.locator(".sim-badge").count() > 0);
-  await page.click("nav >> text=Agentes (6)");
+  await page.click("nav >> text=Agentes ativos");
   await page.waitForSelector(".agent-card", { timeout: 8000 });
   ok("desktop aba agentes (6 cards)", await page.locator(".agent-card").count() === 6);
 });

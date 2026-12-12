@@ -86,7 +86,7 @@ export function LoginView({
           </div>
         )}
 
-        <button className="btn primary login-btn" disabled={busy} type="submit">
+        <button className="btn login-btn" disabled={busy} type="submit">
           {busy ? (
             <>
               <span className="spinner-sm" />
@@ -416,7 +416,7 @@ export function CaptureFormContent({ onDone }: { onDone?: () => void }) {
       )}
 
       <div className="form-actions">
-        <button className="btn primary submit-btn" disabled={busy} type="submit">
+        <button className="btn submit-btn" disabled={busy} type="submit">
           {busy ? (
             <>
               <span className="spinner-sm" />

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "./api";
+import { SimulationBadge } from "./components/ui/StateBadge";
 
 export interface ProviderItem {
   id: string;
@@ -202,7 +203,7 @@ export function AiProvidersView() {
   return (
     <div className="onda14-container" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
       {/* Banner de Cabeçalho */}
-      <div className="panel" style={{ background: "linear-gradient(135deg, rgba(30,35,45,0.9), rgba(20,25,35,0.95))" }}>
+      <div className="panel panel-lead">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem" }}>
           <div>
             <h2 style={{ margin: 0, fontSize: "1.35rem", color: "var(--ink)" }}>
@@ -230,7 +231,7 @@ export function AiProvidersView() {
         )}
 
         {feedback && (
-          <div style={{ marginTop: "0.75rem", padding: "0.5rem 0.75rem", background: "color-mix(in srgb, var(--cyan) 12%, transparent)", border: "1px solid rgba(56, 189, 248, 0.4)", borderRadius: "4px", color: "var(--brand-ink)", fontSize: "0.85rem" }}>
+          <div style={{ marginTop: "0.75rem", padding: "0.5rem 0.75rem", background: "color-mix(in srgb, var(--cyan) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cyan) 40%, transparent)", borderRadius: "4px", color: "var(--brand-ink)", fontSize: "0.85rem" }}>
             {feedback}
           </div>
         )}
@@ -361,10 +362,10 @@ export function AiProvidersView() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+            <label htmlFor="o14-nome-do-lead-empresa-alvo" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
               Nome do Lead / Empresa Alvo
             </label>
-            <input
+            <input id="o14-nome-do-lead-empresa-alvo"
               type="text"
               className="input"
               style={{ width: "100%" }}
@@ -374,10 +375,10 @@ export function AiProvidersView() {
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+            <label htmlFor="o14-empresa-razao-social" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
               Empresa / Razão Social
             </label>
-            <input
+            <input id="o14-empresa-razao-social"
               type="text"
               className="input"
               style={{ width: "100%" }}
@@ -387,10 +388,10 @@ export function AiProvidersView() {
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+            <label htmlFor="o14-provedor-de-ia" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
               Provedor de IA
             </label>
-            <select
+            <select id="o14-provedor-de-ia"
               className="input"
               style={{ width: "100%" }}
               value={diagProvider}
@@ -407,10 +408,10 @@ export function AiProvidersView() {
         </div>
 
         <div style={{ marginTop: "1rem" }}>
-          <label style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+          <label htmlFor="o14-sinais-de-interesse-contexto-do-negocio" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
             Sinais de Interesse / Contexto do Negócio
           </label>
-          <textarea
+          <textarea id="o14-sinais-de-interesse-contexto-do-negocio"
             className="input"
             rows={2}
             style={{ width: "100%" }}
@@ -421,7 +422,7 @@ export function AiProvidersView() {
 
         <div style={{ marginTop: "1rem", display: "flex", justifyContent: "flex-end" }}>
           <button
-            className="btn primary"
+            className="btn"
             disabled={runningDiag}
             onClick={handleRunDiagnosis}
           >
@@ -440,9 +441,7 @@ export function AiProvidersView() {
                 </div>
               </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
-                <span className={diagResult.simulated ? "badge gold" : "badge green"}>
-                  {diagResult.simulated ? "SIMULADO" : "INFERÊNCIA REAL"}
-                </span>
+                <SimulationBadge simulated={diagResult.simulated} realLabel="INFERÊNCIA REAL" />
                 <span className={diagResult.isLocal ? "badge cyan" : "badge dim"}>
                   {diagResult.isLocal ? "LOCAL" : "NUVEM"}
                 </span>
@@ -493,8 +492,8 @@ export function AiProvidersView() {
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
           <div>
-            <label style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>Agente</label>
-            <select
+            <label htmlFor="o14-agente" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>Agente</label>
+            <select id="o14-agente"
               className="input"
               style={{ width: "100%" }}
               value={taskAgent}
@@ -512,10 +511,10 @@ export function AiProvidersView() {
           </div>
         </div>
         <div style={{ marginTop: "1rem" }}>
-          <label style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
+          <label htmlFor="o14-input-json-pii-e-removida-automaticament" style={{ display: "block", fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "0.25rem" }}>
             Input (JSON — PII é removida automaticamente antes do modelo)
           </label>
-          <textarea
+          <textarea id="o14-input-json-pii-e-removida-automaticament"
             className="input"
             rows={4}
             style={{ width: "100%", fontFamily: "monospace" }}
@@ -524,7 +523,7 @@ export function AiProvidersView() {
           />
         </div>
         <div style={{ marginTop: "1rem", display: "flex", justifyContent: "flex-end" }}>
-          <button className="btn primary" disabled={runningTask} onClick={handleAgentTask}>
+          <button className="btn" disabled={runningTask} onClick={handleAgentTask}>
             {runningTask ? "Executando..." : "Executar Tarefa"}
           </button>
         </div>
@@ -536,9 +535,7 @@ export function AiProvidersView() {
                 {taskResult.agentId} · {taskResult.provider}/{taskResult.model} · {taskResult.latencyMs ?? 0}ms
               </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
-                <span className={taskResult.simulated ? "badge gold" : "badge green"}>
-                  {taskResult.simulated ? "SIMULADO" : "INFERÊNCIA REAL"}
-                </span>
+                <SimulationBadge simulated={taskResult.simulated} realLabel="INFERÊNCIA REAL" />
                 <span className="badge dim">{taskResult.promptKey} @ {taskResult.promptVersion}</span>
               </div>
             </div>
@@ -600,9 +597,7 @@ export function AiProvidersView() {
                       </span>
                     </td>
                     <td style={{ padding: "0.5rem" }}>
-                      <span className={log.simulated ? "badge dim" : "badge cyan"}>
-                        {log.simulated ? "SIMULADO" : "REAL"}
-                      </span>
+                      <SimulationBadge simulated={log.simulated} />
                     </td>
                     <td style={{ padding: "0.5rem" }}>{log.latencyMs} ms</td>
                     <td style={{ padding: "0.5rem" }}>{log.tokensIn + log.tokensOut}</td>

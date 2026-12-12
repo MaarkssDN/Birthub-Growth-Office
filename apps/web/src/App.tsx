@@ -18,6 +18,7 @@ import {
   OperationalStateContainer,
 } from "./components/feedback/OperationalState";
 import { IconPipeline, IconRadar, IconShield, IconUsers } from "./components/icons/Icons";
+import { SimulationBadge } from "./components/ui/StateBadge";
 
 // Code-split: o escritório 3D (three.js) só carrega ao abrir a aba
 const OfficeView = lazy(() => import("./office/OfficeView").then((m) => ({ default: m.OfficeView })));
@@ -320,7 +321,7 @@ function LeadsView() {
                     <Badge status={l.status} />
                   </td>
                   <td>
-                    {l.synthetic ? <span className="badge gold">SIMULAÇÃO</span> : <span className="badge cyan">REAL</span>}
+                    <SimulationBadge simulated={l.synthetic} simulatedLabel="SIMULAÇÃO" />
                   </td>
                   <td className="mono muted">{new Date(l.capturedAt).toLocaleString("pt-BR")}</td>
                 </tr>
@@ -785,6 +786,7 @@ function ApprovalsView({
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <select
             data-testid="approval-req-action"
+            aria-label="Tipo de ação a aprovar"
             value={reqAction}
             onChange={(e) => setReqAction(e.target.value)}
           >
@@ -795,12 +797,14 @@ function ApprovalsView({
           </select>
           <input
             data-testid="approval-req-scope"
+            aria-label="Escopo da ação"
             placeholder="Escopo (ex.: calendar:followup)"
             value={reqScope}
             onChange={(e) => setReqScope(e.target.value)}
           />
           <input
             data-testid="approval-req-reason"
+            aria-label="Contexto e motivo da solicitação"
             placeholder="Contexto e motivo da solicitação"
             value={reqReason}
             onChange={(e) => setReqReason(e.target.value)}

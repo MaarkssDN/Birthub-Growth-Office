@@ -138,7 +138,7 @@ export function IcpView() {
             Comparar Versões
           </button>
           <button
-            className="btn primary"
+            className="btn"
             onClick={() => {
               setIsVersionMode(false);
               setFormName("");
@@ -153,7 +153,7 @@ export function IcpView() {
       </div>
 
       {notice && (
-        <div className="notice-banner" style={{ background: "rgba(0,255,200,0.1)", border: "1px solid var(--cyan)", padding: "10px", margin: "10px 0", borderRadius: "6px" }}>
+        <div className="notice-banner" role="status">
           {notice}
           <button onClick={() => setNotice(null)} style={{ float: "right", background: "none", border: "none", color: "var(--cyan)", cursor: "pointer" }}>✕</button>
         </div>
@@ -166,7 +166,7 @@ export function IcpView() {
 
       {/* Perfil Ativo em Destaque */}
       {activeProfile && (
-        <div className="card active-icp-card" style={{ borderColor: "var(--cyan)", background: "rgba(0,180,255,0.05)", marginBottom: "20px" }}>
+        <div className="card active-icp-card" style={{ borderColor: "var(--cyan)", background: "color-mix(in srgb, var(--cyan) 5%, var(--surface))", marginBottom: "20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
               <span className="badge success">PERFIL ATIVO NO SCOUT & MERIDIAN</span>
@@ -182,12 +182,13 @@ export function IcpView() {
       )}
 
       {/* Grid: Lista de Perfis e Detalhes */}
-      <div className="grid-2col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
+      <div className="grid-2col">
         {/* Coluna Esquerda: Lista de Perfis */}
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
             <h4>Perfis Registrados ({profiles.length})</h4>
             <select
+              aria-label="Filtrar perfis por status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="select-input"
@@ -209,15 +210,24 @@ export function IcpView() {
                 <div
                   key={p.id}
                   className={`list-item ${selectedProfile?.id === p.id ? "selected" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedProfile?.id === p.id}
                   onClick={() => selectProfile(p)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      selectProfile(p);
+                    }
+                  }}
                   style={{
                     padding: "12px",
-                    border: "1px solid var(--border)",
+                    border: "1px solid var(--line-strong)",
                     borderRadius: "6px",
                     marginBottom: "8px",
                     cursor: "pointer",
-                    background: selectedProfile?.id === p.id ? "rgba(0,255,200,0.06)" : "transparent",
-                    borderColor: selectedProfile?.id === p.id ? "var(--cyan)" : "var(--border)",
+                    background: selectedProfile?.id === p.id ? "color-mix(in srgb, var(--cyan) 8%, transparent)" : "transparent",
+                    borderColor: selectedProfile?.id === p.id ? "var(--cyan)" : "var(--line-strong)",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -247,7 +257,7 @@ export function IcpView() {
               </div>
               <div className="actions">
                 {selectedProfile.status === "draft" && (
-                  <button className="btn primary small" onClick={() => handleSubmitApproval(selectedProfile.id)}>
+                  <button className="btn small" onClick={() => handleSubmitApproval(selectedProfile.id)}>
                     Submeter p/ Aprovação
                   </button>
                 )}
@@ -302,7 +312,7 @@ export function IcpView() {
               </ul>
             </div>
 
-            <div style={{ marginTop: "20px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
+            <div style={{ marginTop: "20px", borderTop: "1px solid var(--line-strong)", paddingTop: "12px" }}>
               <strong>Histórico de Alterações e Auditoria:</strong>
               {profileHistory.length === 0 ? (
                 <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Nenhuma alteração registrada.</p>
@@ -323,14 +333,14 @@ export function IcpView() {
 
       {/* Modal: Novo Perfil / Nova Versão */}
       {showNewModal && (
-        <div className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-          <div className="card modal-card" style={{ width: "520px", maxHeight: "90vh", overflowY: "auto" }}>
-            <h3>{isVersionMode ? `Criar Versão ${selectedProfile.version + 1} de ${selectedProfile.name}` : "Criar Novo Perfil de ICP"}</h3>
+        <div className="modal-backdrop">
+          <div className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-icp-modal-title" style={{ width: "520px", maxHeight: "90vh", overflowY: "auto" }}>
+            <h3 id="o12-icp-modal-title">{isVersionMode ? `Criar Versão ${selectedProfile.version + 1} de ${selectedProfile.name}` : "Criar Novo Perfil de ICP"}</h3>
             <form onSubmit={handleCreate}>
               {!isVersionMode && (
                 <>
-                  <label>Nome do Perfil</label>
-                  <input
+                  <label htmlFor="o12-nome-do-perfil">Nome do Perfil</label>
+                  <input id="o12-nome-do-perfil"
                     type="text"
                     required
                     value={formName}
@@ -338,8 +348,8 @@ export function IcpView() {
                     placeholder="Ex: SaaS e Fintechs B2B"
                     className="input-field"
                   />
-                  <label>Descrição</label>
-                  <textarea
+                  <label htmlFor="o12-descricao">Descrição</label>
+                  <textarea id="o12-descricao"
                     value={formDesc}
                     onChange={(e) => setFormDesc(e.target.value)}
                     placeholder="Objetivo comercial deste perfil..."
@@ -348,32 +358,32 @@ export function IcpView() {
                 </>
               )}
 
-              <label>CNAEs Prioritários (separados por vírgula)</label>
-              <input
+              <label htmlFor="o12-cnaes-prioritarios-separados-por-virgula">CNAEs Prioritários (separados por vírgula)</label>
+              <input id="o12-cnaes-prioritarios-separados-por-virgula"
                 type="text"
                 value={formCnaes}
                 onChange={(e) => setFormCnaes(e.target.value)}
                 className="input-field"
               />
 
-              <label>Portes Alvo</label>
-              <input
+              <label htmlFor="o12-portes-alvo">Portes Alvo</label>
+              <input id="o12-portes-alvo"
                 type="text"
                 value={formSizes}
                 onChange={(e) => setFormSizes(e.target.value)}
                 className="input-field"
               />
 
-              <label>Estados / Regiões (UFs)</label>
-              <input
+              <label htmlFor="o12-estados-regioes-ufs">Estados / Regiões (UFs)</label>
+              <input id="o12-estados-regioes-ufs"
                 type="text"
                 value={formUfs}
                 onChange={(e) => setFormUfs(e.target.value)}
                 className="input-field"
               />
 
-              <label>Justificativa da Versão / Regras</label>
-              <input
+              <label htmlFor="o12-justificativa-da-versao-regras">Justificativa da Versão / Regras</label>
+              <input id="o12-justificativa-da-versao-regras"
                 type="text"
                 required
                 value={formChangeReason}
@@ -384,7 +394,7 @@ export function IcpView() {
 
               <div className="actions" style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end", gap: "10px" }}>
                 <button type="button" className="btn secondary" onClick={() => setShowNewModal(false)}>Cancelar</button>
-                <button type="submit" className="btn primary">{isVersionMode ? "Publicar Nova Versão (Draft)" : "Criar Perfil (Draft)"}</button>
+                <button type="submit" className="btn">{isVersionMode ? "Publicar Nova Versão (Draft)" : "Criar Perfil (Draft)"}</button>
               </div>
             </form>
           </div>
@@ -393,31 +403,31 @@ export function IcpView() {
 
       {/* Modal: Comparação de Versões */}
       {compareModal && (
-        <div className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-          <div className="card modal-card" style={{ width: "600px", maxHeight: "90vh", overflowY: "auto" }}>
-            <h3>Comparador de Versões de ICP</h3>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", margin: "12px 0" }}>
+        <div className="modal-backdrop">
+          <div className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-compare-modal-title" style={{ width: "600px", maxHeight: "90vh", overflowY: "auto" }}>
+            <h3 id="o12-compare-modal-title">Comparador de Versões de ICP</h3>
+            <div className="grid-2col" style={{ gap: "12px", margin: "12px 0" }}>
               <div>
-                <label>Perfil A</label>
-                <select value={compProfileA} onChange={(e) => setCompProfileA(e.target.value)} className="select-input">
+                <label htmlFor="o12-perfil-a">Perfil A</label>
+                <select id="o12-perfil-a" value={compProfileA} onChange={(e) => setCompProfileA(e.target.value)} className="select-input">
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} (v{p.version})</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label>Perfil B</label>
-                <select value={compProfileB} onChange={(e) => setCompProfileB(e.target.value)} className="select-input">
+                <label htmlFor="o12-perfil-b">Perfil B</label>
+                <select id="o12-perfil-b" value={compProfileB} onChange={(e) => setCompProfileB(e.target.value)} className="select-input">
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>{p.name} (v{p.version})</option>
                   ))}
                 </select>
               </div>
             </div>
-            <button className="btn primary" onClick={handleCompare}>Executar Comparação Heurística</button>
+            <button className="btn" onClick={handleCompare}>Executar Comparação Heurística</button>
 
             {compResult && (
-              <div style={{ marginTop: "16px", padding: "12px", background: "rgba(255,255,255,0.03)", borderRadius: "6px" }}>
+              <div style={{ marginTop: "16px", padding: "12px", background: "var(--surface-2)", borderRadius: "6px" }}>
                 <h4>Resultado da Comparação</h4>
                 <p>Empresa de Teste: <strong>{compResult.company.razaoSocial}</strong> ({compResult.company.cnpj})</p>
                 <div style={{ display: "flex", gap: "20px", margin: "10px 0" }}>
@@ -427,20 +437,20 @@ export function IcpView() {
                   </div>
                   <div className="card" style={{ flex: 1 }}>
                     <h5>{compResult.profileB.name} v{compResult.profileB.version}</h5>
-                    <div style={{ fontSize: "24px", color: compResult.scoreDifference >= 0 ? "var(--green)" : "var(--accent)" }}>
+                    <div style={{ fontSize: "24px", color: compResult.scoreDifference >= 0 ? "var(--ok-ink)" : "var(--danger-ink)" }}>
                       {compResult.profileB.score}/100 ({compResult.scoreDifference >= 0 ? `+${compResult.scoreDifference}` : compResult.scoreDifference})
                     </div>
                   </div>
                 </div>
                 {compResult.reasonsAdded.length > 0 && (
                   <div>
-                    <strong style={{ color: "var(--green)" }}>Novos critérios pontuados:</strong>
+                    <strong style={{ color: "var(--ok-ink)" }}>Novos critérios pontuados:</strong>
                     <ul>{compResult.reasonsAdded.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
                   </div>
                 )}
                 {compResult.reasonsRemoved.length > 0 && (
                   <div>
-                    <strong style={{ color: "var(--accent)" }}>Critérios descontinuados:</strong>
+                    <strong style={{ color: "var(--danger-ink)" }}>Critérios descontinuados:</strong>
                     <ul>{compResult.reasonsRemoved.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
                   </div>
                 )}
@@ -526,7 +536,7 @@ export function CommunicationView() {
       </div>
 
       {notice && (
-        <div className="notice-banner" style={{ background: "rgba(0,255,200,0.1)", border: "1px solid var(--cyan)", padding: "10px", margin: "10px 0", borderRadius: "6px" }}>
+        <div className="notice-banner" role="status">
           {notice}
           <button onClick={() => setNotice(null)} style={{ float: "right", background: "none", border: "none", color: "var(--cyan)", cursor: "pointer" }}>✕</button>
         </div>
@@ -537,7 +547,7 @@ export function CommunicationView() {
         <strong>Sandbox 100% Simulado:</strong> O Birthub Growth Office não efetua envios externos reais neste modo. O policy engine bloqueia <code>channel.send</code> e todos os testes são gravados no sandbox para auditoria e teste de falhas controladas.
       </div>
 
-      <div className="grid-2col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
+      <div className="grid-2col">
         {/* Coluna Esquerda: Rascunhos por Oportunidade */}
         <div className="card">
           <h4>Rascunhos de Abordagem ({drafts.length})</h4>
@@ -551,15 +561,24 @@ export function CommunicationView() {
                 <div
                   key={d.id}
                   className={`list-item ${selectedDraft?.id === d.id ? "selected" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedDraft?.id === d.id}
                   onClick={() => setSelectedDraft(d)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedDraft(d);
+                    }
+                  }}
                   style={{
                     padding: "12px",
-                    border: "1px solid var(--border)",
+                    border: "1px solid var(--line-strong)",
                     borderRadius: "6px",
                     marginBottom: "8px",
                     cursor: "pointer",
-                    background: selectedDraft?.id === d.id ? "rgba(0,255,200,0.06)" : "transparent",
-                    borderColor: selectedDraft?.id === d.id ? "var(--cyan)" : "var(--border)",
+                    background: selectedDraft?.id === d.id ? "color-mix(in srgb, var(--cyan) 8%, transparent)" : "transparent",
+                    borderColor: selectedDraft?.id === d.id ? "var(--cyan)" : "var(--line-strong)",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -587,15 +606,15 @@ export function CommunicationView() {
               </span>
             </div>
 
-            <div style={{ margin: "12px 0", padding: "12px", background: "rgba(255,255,255,0.03)", borderRadius: "6px", fontFamily: "monospace", fontSize: "12px", whiteSpace: "pre-wrap" }}>
+            <div style={{ margin: "12px 0", padding: "12px", background: "var(--surface-2)", borderRadius: "6px", fontFamily: "var(--font-mono)", fontSize: "12px", whiteSpace: "pre-wrap" }}>
               {selectedDraft.text}
             </div>
 
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: "14px", marginTop: "14px" }}>
+            <div style={{ borderTop: "1px solid var(--line-strong)", paddingTop: "14px", marginTop: "14px" }}>
               <h5>Simulador de Disparo (Sandbox)</h5>
               <div style={{ margin: "8px 0" }}>
-                <label>Destinatário de Teste (Sintético)</label>
-                <input
+                <label htmlFor="o12-destinatario-de-teste-sintetico">Destinatário de Teste (Sintético)</label>
+                <input id="o12-destinatario-de-teste-sintetico"
                   type="text"
                   value={customRecipient}
                   onChange={(e) => setCustomRecipient(e.target.value)}
@@ -605,8 +624,8 @@ export function CommunicationView() {
               </div>
 
               <div style={{ margin: "8px 0" }}>
-                <label>Cenário de Teste / Falha</label>
-                <select value={scenario} onChange={(e) => setScenario(e.target.value)} className="select-input" style={{ width: "100%" }}>
+                <label htmlFor="o12-cenario-de-teste-falha">Cenário de Teste / Falha</label>
+                <select id="o12-cenario-de-teste-falha" value={scenario} onChange={(e) => setScenario(e.target.value)} className="select-input" style={{ width: "100%" }}>
                   <option value="success">Sucesso Simulado (Entrega mock normal)</option>
                   <option value="network_timeout">Falha de Timeout de Rede (Simulado)</option>
                   <option value="bounce">Falha de Rejeição / Bounce (Simulado)</option>
@@ -616,19 +635,19 @@ export function CommunicationView() {
                 </select>
               </div>
 
-              <button className="btn primary" onClick={handleSimulatedDispatch} style={{ marginTop: "10px", width: "100%" }}>
+              <button className="btn" onClick={handleSimulatedDispatch} style={{ marginTop: "10px", width: "100%" }}>
                 Simular Disparo via Sandbox
               </button>
             </div>
 
             {simulationResult && (
-              <div style={{ marginTop: "14px", padding: "10px", background: "rgba(0,255,200,0.05)", border: "1px solid var(--cyan)", borderRadius: "6px" }}>
+              <div style={{ marginTop: "14px", padding: "10px", background: "color-mix(in srgb, var(--cyan) 6%, var(--surface))", border: "1px solid var(--cyan)", borderRadius: "6px" }}>
                 <strong>Resultado da Simulação:</strong>
                 <div style={{ fontSize: "12px", marginTop: "4px" }}>
                   Status: <code>{simulationResult.dispatch.status}</code> | Idempotente: <code>{String(simulationResult.duplicated)}</code>
                 </div>
                 {simulationResult.dispatch.errorReason && (
-                  <div style={{ fontSize: "12px", color: "var(--accent)", marginTop: "4px" }}>
+                  <div style={{ fontSize: "12px", color: "var(--danger-ink)", marginTop: "4px" }}>
                     Motivo: {simulationResult.dispatch.errorReason}
                   </div>
                 )}
@@ -757,12 +776,12 @@ export function OfferCatalogView() {
           </p>
         </div>
         <div className="actions">
-          <button className="btn primary" onClick={() => setNewModal(true)}>+ Nova Alegação</button>
+          <button className="btn" onClick={() => setNewModal(true)}>+ Nova Alegação</button>
         </div>
       </div>
 
       {notice && (
-        <div className="notice-banner" style={{ background: "rgba(0,255,200,0.1)", border: "1px solid var(--cyan)", padding: "10px", margin: "10px 0", borderRadius: "6px" }}>
+        <div className="notice-banner" role="status">
           {notice}
           <button onClick={() => setNotice(null)} style={{ float: "right", background: "none", border: "none", color: "var(--cyan)", cursor: "pointer" }}>✕</button>
         </div>
@@ -776,7 +795,7 @@ export function OfferCatalogView() {
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
           <h4>Itens do Catálogo ({items.length})</h4>
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="select-input">
+          <select aria-label="Filtrar por categoria" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="select-input">
             <option value="">Todas as categorias</option>
             <option value="value_prop">Proposta de Valor</option>
             <option value="feature">Funcionalidades</option>
@@ -816,7 +835,7 @@ export function OfferCatalogView() {
                   <td>
                     {item.status === "pending_validation" && (
                       <div className="actions" style={{ display: "flex", gap: "6px" }}>
-                        <button className="btn primary small" onClick={() => handleReview(item.id, "approved")}>Aprovar</button>
+                        <button className="btn small" onClick={() => handleReview(item.id, "approved")}>Aprovar</button>
                         <button className="btn secondary small" onClick={() => handleReview(item.id, "rejected")}>Rejeitar</button>
                       </div>
                     )}
@@ -832,12 +851,12 @@ export function OfferCatalogView() {
       </div>
 
       {newModal && (
-        <div className="modal-backdrop" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.7)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-          <div className="card modal-card" style={{ width: "500px" }}>
-            <h3>Nova Alegação Comercial</h3>
+        <div className="modal-backdrop">
+          <div className="card modal-card" role="dialog" aria-modal="true" aria-labelledby="o12-claim-modal-title" style={{ width: "500px" }}>
+            <h3 id="o12-claim-modal-title">Nova Alegação Comercial</h3>
             <form onSubmit={handleCreate}>
-              <label>Categoria</label>
-              <select value={newCat} onChange={(e) => setNewCat(e.target.value)} className="select-input">
+              <label htmlFor="o12-categoria">Categoria</label>
+              <select id="o12-categoria" value={newCat} onChange={(e) => setNewCat(e.target.value)} className="select-input">
                 <option value="feature">Funcionalidade Comprovada</option>
                 <option value="value_prop">Proposta de Valor</option>
                 <option value="differentiator">Diferencial Comercial</option>
@@ -845,8 +864,8 @@ export function OfferCatalogView() {
                 <option value="objection_response">Resposta a Objeção</option>
               </select>
 
-              <label>Título da Alegação</label>
-              <input
+              <label htmlFor="o12-titulo-da-alegacao">Título da Alegação</label>
+              <input id="o12-titulo-da-alegacao"
                 type="text"
                 required
                 value={newTitle}
@@ -855,8 +874,8 @@ export function OfferCatalogView() {
                 className="input-field"
               />
 
-              <label>Conteúdo Exato Autorizado</label>
-              <textarea
+              <label htmlFor="o12-conteudo-exato-autorizado">Conteúdo Exato Autorizado</label>
+              <textarea id="o12-conteudo-exato-autorizado"
                 required
                 value={newContent}
                 onChange={(e) => setNewContent(e.target.value)}
@@ -864,8 +883,8 @@ export function OfferCatalogView() {
                 className="input-field"
               />
 
-              <label>URL / Documento de Evidência</label>
-              <input
+              <label htmlFor="o12-url-documento-de-evidencia">URL / Documento de Evidência</label>
+              <input id="o12-url-documento-de-evidencia"
                 type="text"
                 value={newEvidence}
                 onChange={(e) => setNewEvidence(e.target.value)}
@@ -875,7 +894,7 @@ export function OfferCatalogView() {
 
               <div className="actions" style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end", gap: "10px" }}>
                 <button type="button" className="btn secondary" onClick={() => setNewModal(false)}>Cancelar</button>
-                <button type="submit" className="btn primary">Submeter p/ Validação</button>
+                <button type="submit" className="btn">Submeter p/ Validação</button>
               </div>
             </form>
           </div>

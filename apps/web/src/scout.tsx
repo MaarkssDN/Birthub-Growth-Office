@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAsync } from "./hooks";
 import { api, type OpportunityRecord, type ScoutCompany } from "./api";
+import { SimulationBadge } from "./components/ui/StateBadge";
 
 /** Códigos de entrega ficam fora do rótulo principal, mas acessíveis para rastreabilidade. */
 function TraceLine({ codes }: { codes: string }) {
@@ -377,6 +378,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input
+              aria-label="Fonte ou origem da autorização dos dados"
               placeholder="Fonte/origem da autorização (ex.: csv-licenciado-operador)"
               value={fonte}
               onChange={(e) => setFonte(e.target.value)}
@@ -394,6 +396,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <textarea
             rows={5}
             data-testid="scout-csv-input"
+            aria-label="Conteúdo do CSV de empresas"
             placeholder={"cnpj,razao_social,nome_fantasia,cnae,porte,situacao,municipio,uf"}
             value={csv}
             onChange={(e) => setCsv(e.target.value)}
@@ -449,12 +452,14 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <input
             placeholder="Buscar razão social / fantasia / CNPJ"
             data-testid="scout-filter-q"
+            aria-label="Buscar empresa por razão social, fantasia ou CNPJ"
             value={filters.q ?? ""}
             onChange={(e) => setF("q", e.target.value)}
             style={{ minWidth: 200 }}
           />
           <select
             data-testid="scout-filter-status"
+            aria-label="Status de revisão"
             value={filters.reviewStatus}
             onChange={(e) => setF("reviewStatus", e.target.value)}
           >
@@ -467,6 +472,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <input
             placeholder="UF"
             data-testid="scout-filter-uf"
+            aria-label="UF"
             style={{ width: 70 }}
             value={filters.uf}
             onChange={(e) => setF("uf", e.target.value)}
@@ -474,6 +480,7 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
           <input
             placeholder="score mín."
             data-testid="scout-filter-minscore"
+            aria-label="Score mínimo"
             style={{ width: 95 }}
             value={filters.minScore}
             onChange={(e) => setF("minScore", e.target.value)}
@@ -937,7 +944,7 @@ function OpportunityDetailPanel({
                       <td className="mono">{r.durationMs ?? 0}ms</td>
                       <td className="mono">{r.costUnits}</td>
                       <td>
-                        {r.mock ? <span className="badge gold">SIMULADO</span> : <span className="badge cyan">REAL</span>}
+                        <SimulationBadge simulated={r.mock} />
                       </td>
                       <td className="mono muted">
                         {(r.steps ?? []).map((s) => `${s.tool}:${s.action}`).join(" → ") || "—"}
@@ -1206,12 +1213,14 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
           <input
             placeholder="Pesquisar empresa, CNPJ, próxima ação…"
             data-testid="pipeline-filter-q"
+            aria-label="Pesquisar no pipeline"
             value={filters.q ?? ""}
             onChange={(e) => setF("q", e.target.value)}
             style={{ minWidth: 210 }}
           />
           <select
             data-testid="pipeline-filter-stage"
+            aria-label="Etapa do pipeline"
             value={filters.stage ?? ""}
             onChange={(e) => setF("stage", e.target.value)}
           >
@@ -1224,6 +1233,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
           </select>
           <select
             data-testid="pipeline-filter-agent"
+            aria-label="Agente responsável"
             value={filters.currentAgentId ?? ""}
             onChange={(e) => setF("currentAgentId", e.target.value)}
           >
@@ -1236,6 +1246,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
           </select>
           <select
             data-testid="pipeline-filter-priority"
+            aria-label="Prioridade"
             value={filters.priority ?? ""}
             onChange={(e) => setF("priority", e.target.value)}
           >
@@ -1246,6 +1257,7 @@ export function PipelineView({ initialOpportunityId }: { initialOpportunityId?: 
             <option value="critical">critical</option>
           </select>
           <input
+            aria-label="ICP mínimo"
             placeholder="ICP mín."
             style={{ width: 90 }}
             value={filters.minScore ?? ""}
@@ -1446,11 +1458,13 @@ export function CostsView() {
         <input
           placeholder="Filtrar por missionId"
           data-testid="costs-filter-mission"
+          aria-label="Filtrar por missão"
           value={filters.missionId ?? ""}
           onChange={(e) => setF("missionId", e.target.value)}
         />
         <select
           data-testid="costs-filter-agent"
+          aria-label="Filtrar por agente"
           value={filters.agentId ?? ""}
           onChange={(e) => setF("agentId", e.target.value)}
         >
@@ -1463,6 +1477,7 @@ export function CostsView() {
         </select>
         <select
           data-testid="costs-filter-simulated"
+          aria-label="Real ou simulado"
           value={filters.simulated ?? ""}
           onChange={(e) => setF("simulated", e.target.value)}
         >
@@ -1506,11 +1521,7 @@ export function CostsView() {
                 <td>{u.estimatedCost !== null ? `$${u.estimatedCost}` : "—"}</td>
                 <td>{u.billedCost !== null ? `$${u.billedCost}` : "—"}</td>
                 <td>
-                  {u.simulated ? (
-                    <span className="badge gold">SIMULADO</span>
-                  ) : (
-                    <span className="badge cyan">REAL</span>
-                  )}
+                  <SimulationBadge simulated={u.simulated} />
                 </td>
               </tr>
             ))}
@@ -1562,6 +1573,7 @@ export function CostsView() {
           <input
             placeholder="Versão"
             data-testid="tariff-version"
+            aria-label="Versão da tarifa"
             value={tariffForm.version}
             onChange={(e) => setTariffForm((f) => ({ ...f, version: e.target.value }))}
             style={{ width: 130 }}
@@ -1569,6 +1581,7 @@ export function CostsView() {
           <input
             placeholder="Provider"
             data-testid="tariff-provider"
+            aria-label="Provedor"
             value={tariffForm.provider}
             onChange={(e) => setTariffForm((f) => ({ ...f, provider: e.target.value }))}
             style={{ width: 120 }}
@@ -1576,6 +1589,7 @@ export function CostsView() {
           <input
             placeholder="Model"
             data-testid="tariff-model"
+            aria-label="Modelo"
             value={tariffForm.model}
             onChange={(e) => setTariffForm((f) => ({ ...f, model: e.target.value }))}
             style={{ width: 170 }}
@@ -1583,6 +1597,7 @@ export function CostsView() {
           <input
             placeholder="In/1M"
             data-testid="tariff-in"
+            aria-label="Preço por milhão de tokens de entrada"
             value={tariffForm.inputPer1MTokens}
             onChange={(e) => setTariffForm((f) => ({ ...f, inputPer1MTokens: e.target.value }))}
             style={{ width: 80 }}
@@ -1590,6 +1605,7 @@ export function CostsView() {
           <input
             placeholder="Out/1M"
             data-testid="tariff-out"
+            aria-label="Preço por milhão de tokens de saída"
             value={tariffForm.outputPer1MTokens}
             onChange={(e) => setTariffForm((f) => ({ ...f, outputPer1MTokens: e.target.value }))}
             style={{ width: 80 }}

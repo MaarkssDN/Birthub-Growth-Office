@@ -1,5 +1,6 @@
 @import "./styles/official-identity.css";
 @import "./styles/operations-views.css";
+@import "./styles/legacy-views.css";
 
 :root {
   --cyan-glow: rgba(0, 212, 255, 0.25);
@@ -971,7 +972,7 @@ input::placeholder, textarea::placeholder {
 .office-hud .btn { pointer-events: auto; }
 .office-notice { position: absolute; bottom: 10px; left: 10px; right: 10px; background: rgba(10,12,18,.85); border: 1px solid var(--cyan); border-radius: 10px; padding: 8px 12px; font-size: 12px; }
 .office-nogl { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; min-height: 480px; color: var(--muted); text-align: center; padding: 24px; }
-.office-panel { border: 1px solid var(--line, #232a3a); border-radius: 14px; padding: 14px; background: var(--panel, #10131c); }
+.office-panel { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--surface); }
 .office-agent-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; }
 .office-agent { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 8px 10px; color: inherit; cursor: pointer; font: inherit; }
 .office-agent:hover { border-color: var(--line, #2a3348); }

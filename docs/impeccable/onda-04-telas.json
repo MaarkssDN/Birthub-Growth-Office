@@ -1,0 +1,187 @@
+{
+  "Cockpit Operacional": {
+    "h2": [
+      "Fluxo demonstrativo (SIMULAÇÃO)",
+      "Agentes — estado atual",
+      "Missões recentes"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Central de Aprovações, 3 pendentes": {
+    "h2": [
+      "Central de Aprovações",
+      "Registrar Solicitação de Supervisão Humana"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Métricas Piloto": {
+    "h2": [
+      "Métricas do piloto supervisionado"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Prontidão Comercial": {
+    "h2": [
+      "Prontidão comercial da oferta"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Scout": {
+    "h2": [
+      "Importar empresas (CSV autorizado)",
+      "Lotes de Importação",
+      "Empresas identificadas (1)"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "ICP Dinâmico": {
+    "h2": [
+      "ICP Comercial Dinâmico & Versionado"
+    ],
+    "undefinedClasses": [
+      "section",
+      "alert-card",
+      "active-icp-card",
+      "selected"
+    ],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Leads": {
+    "h2": [
+      "Leads (dados sintéticos)"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Ficha Consolidada": {
+    "h2": [
+      "Ficha consolidada da oportunidade"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Pipeline": {
+    "h2": [
+      "Pipeline Comercial Integrado — Do Scout ao Follow-up"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Oferta Comercial": {
+    "h2": [
+      "Governança da Oferta Comercial (Birthub 360°)"
+    ],
+    "undefinedClasses": [
+      "section",
+      "alert-card",
+      "data-table"
+    ],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Comunicação": {
+    "h2": [
+      "Central de Comunicação Supervisionada & Sandbox"
+    ],
+    "undefinedClasses": [
+      "section",
+      "alert-card",
+      "selected"
+    ],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Agentes ativos": {
+    "h2": [
+      "Agentes ativos: 6 de 29 cadastrados"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Missões": {
+    "h2": [
+      "Missões",
+      "Detalhe da missão"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Catálogo de personas": {
+    "h2": [
+      "Catálogo canônico — 29 personagens"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Provedores IA": {
+    "h2": [
+      "Central de Provedores de IA Real — Prioridade Gratuita"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Custos IA": {
+    "h2": [
+      "Custos de IA e Orçamento Operacional"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Timeline": {
+    "h2": [
+      "Trilha auditável"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  },
+  "Escritório 3D": "pulado (WebGL indisponível em jsdom)",
+  "Portal & Captação": {
+    "h2": [
+      "Por que as operações comerciais tradicionais estagnam?",
+      "Os 4 Pilares da Nossa Arquitetura Comercial",
+      "Conheça sua Força de Trabalho Comercial com IA",
+      "Governança e Segurança Não Negociáveis"
+    ],
+    "undefinedClasses": [],
+    "unlabeled": [],
+    "codesInHeadings": [],
+    "errorStates": 0
+  }
+}

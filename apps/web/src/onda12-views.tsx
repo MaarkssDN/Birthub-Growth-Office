@@ -1,5 +1,18 @@
 import React, { useState, useEffect } from "react";
 import { api } from "./api";
+import { statusLabel } from "./components/ui/statusLabel";
+
+// Fecha um modal com Escape enquanto ele estiver aberto.
+function useEscapeToClose(open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+}
 
 // =========================================================================
 // 1. ICP DINÂMICO E VERSIONADO (Onda 12 / Fase 02)
@@ -29,6 +42,8 @@ export function IcpView() {
   const [compProfileA, setCompProfileA] = useState("");
   const [compProfileB, setCompProfileB] = useState("");
   const [compResult, setCompResult] = useState<any>(null);
+  useEscapeToClose(showNewModal, () => setShowNewModal(false));
+  useEscapeToClose(compareModal, () => { setCompareModal(false); setCompResult(null); });
 
   const loadData = async () => {
     setLoading(true);
@@ -233,7 +248,7 @@ export function IcpView() {
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <strong>{p.name}</strong>
                     <span className={`badge ${p.status === "approved" ? "success" : p.status === "pending_approval" ? "warning" : "muted"}`}>
-                      v{p.version} · {p.status}
+                      v{p.version} · {statusLabel(p.status)}
                     </span>
                   </div>
                   <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
@@ -252,7 +267,7 @@ export function IcpView() {
               <div>
                 <h3>{selectedProfile.name} <small style={{ color: "var(--cyan)" }}>v{selectedProfile.version}</small></h3>
                 <span className={`badge ${selectedProfile.status === "approved" ? "success" : "warning"}`}>
-                  {selectedProfile.status}
+                  {statusLabel(selectedProfile.status)}
                 </span>
               </div>
               <div className="actions">
@@ -517,7 +532,7 @@ export function CommunicationView() {
         scenario,
       });
       setSimulationResult(res);
-      setNotice(`Disparo simulado executado com status: ${res.dispatch.status}`);
+      setNotice(`Disparo simulado executado: ${statusLabel(res.dispatch.status)}`);
       loadData();
     } catch (err) {
       setNotice(`Erro na simulação: ${(err as Error).message}`);
@@ -584,7 +599,7 @@ export function CommunicationView() {
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <strong>{d.subject || "Sem assunto"}</strong>
                     <span className={`badge ${d.status === "approved" ? "success" : "muted"}`}>
-                      {d.channel} · {d.status}
+                      {d.channel} · {statusLabel(d.status)}
                     </span>
                   </div>
                   <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
@@ -602,7 +617,7 @@ export function CommunicationView() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h4>Prévia da Mensagem (Beacon)</h4>
               <span className={`badge ${selectedDraft.status === "approved" ? "success" : "warning"}`}>
-                {selectedDraft.status}
+                {statusLabel(selectedDraft.status)}
               </span>
             </div>
 
@@ -689,7 +704,7 @@ export function CommunicationView() {
                   <td>{d.recipient}</td>
                   <td>
                     <span className={`badge ${d.status === "sent_simulated" ? "success" : "accent"}`}>
-                      {d.status}
+                      {statusLabel(d.status)}
                     </span>
                   </td>
                   <td>{d.dispatchedBy}</td>
@@ -715,6 +730,7 @@ export function OfferCatalogView() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [newModal, setNewModal] = useState(false);
+  useEscapeToClose(newModal, () => setNewModal(false));
   const [newCat, setNewCat] = useState("feature");
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");
@@ -828,7 +844,7 @@ export function OfferCatalogView() {
                   <td style={{ maxWidth: "300px" }}>{item.content}</td>
                   <td>
                     <span className={`badge ${item.status === "approved" ? "success" : item.status === "pending_validation" ? "warning" : "accent"}`}>
-                      {item.status}
+                      {statusLabel(item.status)}
                     </span>
                   </td>
                   <td><code>{item.version}</code></td>

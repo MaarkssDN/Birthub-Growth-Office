@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAsync } from "./hooks";
 import { api, type OpportunityRecord, type ScoutCompany } from "./api";
 import { SimulationBadge } from "./components/ui/StateBadge";
+import { statusLabel } from "./components/ui/statusLabel";
 
 /** Códigos de entrega ficam fora do rótulo principal, mas acessíveis para rastreabilidade. */
 function TraceLine({ codes }: { codes: string }) {
@@ -178,6 +179,7 @@ function Dossier({
             Status atual: <span className={`badge ${REVIEW_BADGE[d.reviewStatus] ?? "dim"}`}>{REVIEW_LABEL[d.reviewStatus]}</span>
           </span>
           <input
+            aria-label="Observação ou motivo da revisão"
             placeholder="Observação / motivo da revisão"
             value={reviewReason}
             onChange={(e) => setReviewReason(e.target.value)}
@@ -195,10 +197,11 @@ function Dossier({
         </div>
 
         <div style={{ borderTop: "1px dashed var(--line-strong)", paddingTop: 10, display: "grid", gap: 8 }}>
-          <label className="muted" style={{ fontSize: 12 }}>
+          <label htmlFor="dossier-opportunity-justification" className="muted" style={{ fontSize: 12 }}>
             Justificativa comercial para promover ao Pipeline (nenhum contato pessoal fictício será criado):
           </label>
           <input
+            id="dossier-opportunity-justification"
             data-testid="dossier-opportunity-justification"
             value={justification}
             onChange={(e) => setJustification(e.target.value)}
@@ -319,11 +322,8 @@ export function ScoutView({ onOpenPipeline }: { onOpenPipeline?: (opportunityId?
     setBusyId(c.id);
     setNotice(null);
     try {
-      const reason =
-        decision === "approved"
-          ? "Aprovada na Central Scout para prospecção comercial"
-          : "Rejeitada na triagem cadastral da Central Scout";
-      await api.scoutReview(c.id, decision, reason);
+      // Ação rápida da tabela: não inventa justificativa. Para registrar um motivo, use o dossiê.
+      await api.scoutReview(c.id, decision);
       setNotice(`Empresa ${c.razaoSocial} marcada como ${REVIEW_LABEL[decision]} — registrado na auditoria.`);
       companies.reload();
     } catch (e) {
@@ -917,7 +917,7 @@ function OpportunityDetailPanel({
         {mission && (
           <div style={{ marginTop: 12 }}>
             <p className="mono muted" style={{ fontSize: 12 }}>
-              Missão: <b>{mission.id}</b> · Status: <span className="badge cyan">{mission.status}</span> · Correlação:{" "}
+              Missão: <b>{mission.id}</b> · Status: <span className="badge cyan">{statusLabel(mission.status)}</span> · Correlação:{" "}
               {mission.correlationId}
             </p>
             <div className="table-wrap">
@@ -939,7 +939,7 @@ function OpportunityDetailPanel({
                         <b className="mono">{r.agentId}</b>
                       </td>
                       <td>
-                        <span className="badge green">{r.status}</span>
+                        <span className="badge green">{statusLabel(r.status)}</span>
                       </td>
                       <td className="mono">{r.durationMs ?? 0}ms</td>
                       <td className="mono">{r.costUnits}</td>
@@ -965,7 +965,7 @@ function OpportunityDetailPanel({
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
                   <span className="mono">{dr.id}</span>
                   <span className="badge cyan">canal: {dr.channel}</span>
-                  <span className="badge magenta">status: {dr.status}</span>
+                  <span className="badge magenta">status: {statusLabel(dr.status)}</span>
                   <span className="badge gold">SIMULADO · ENVIO BLOQUEADO</span>
                   <span className="mono muted">claims aprovados: {(dr.claimRefs ?? []).join(", ")}</span>
                 </div>
@@ -993,7 +993,7 @@ function OpportunityDetailPanel({
                       <td className="mono">{t.assigneeId}</td>
                       <td>{t.title}</td>
                       <td>
-                        <span className="badge green">{t.status}</span>
+                        <span className="badge green">{statusLabel(t.status)}</span>
                       </td>
                     </tr>
                   ))}
@@ -1023,7 +1023,7 @@ function OpportunityDetailPanel({
                       <td className="mono">{a.id}</td>
                       <td className="mono">{a.action}</td>
                       <td>
-                        <span className={`badge ${REVIEW_BADGE[a.status] ?? "gold"}`}>{a.status}</span>
+                        <span className={`badge ${REVIEW_BADGE[a.status] ?? "gold"}`}>{statusLabel(a.status)}</span>
                       </td>
                       <td className="mono">{a.requestedBy}</td>
                       <td className="muted">

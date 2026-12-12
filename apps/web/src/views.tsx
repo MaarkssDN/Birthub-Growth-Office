@@ -490,7 +490,7 @@ export function PublicPortalView({
             className="btn cta-modal-btn"
             onClick={() => setModalOpen(true)}
           >
-            <span>🚀 Solicitar Demonstração Operacional (Modal)</span>
+            <span>🚀 Solicitar demonstração operacional</span>
             <span className="btn-arrow">→</span>
           </button>
           <a href="#acesso" className="btn secondary">
@@ -826,7 +826,7 @@ export function PublicPortalView({
           onClick={() => setModalOpen(true)}
           style={{ fontSize: 15, padding: "14px 28px" }}
         >
-          <span>📋 Solicitar Demonstração Operacional Agora (Modal) ↗</span>
+          <span>📋 Solicitar demonstração operacional agora</span>
         </button>
       </section>
 

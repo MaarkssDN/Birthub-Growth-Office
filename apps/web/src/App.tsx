@@ -999,6 +999,7 @@ function AppContent() {
         e.preventDefault();
         setCommandOpen((prev) => !prev);
       }
+      if (e.key === "Escape") setMobileMenuOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -1062,7 +1063,7 @@ function AppContent() {
               className="btn cta-modal-btn small"
               onClick={() => setIsCaptureModalOpen(true)}
             >
-              <span>📋 Manifestar Interesse (Modal)</span>
+              <span>📋 Manifestar interesse</span>
             </button>
           </div>
         </header>

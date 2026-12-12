@@ -6,9 +6,9 @@ Data: 2026-12-12 · Branch: `claude/project-thread-6mod7k` (mesmo commit de `mai
 
 | Item | Situação |
 |---|---|
-| Skill Impeccable nesta sessão | **NÃO INSTALADA** (não há `.claude/skills/impeccable` neste repo nem no perfil). Fonte oficial: `github.com/pbakaus/impeccable` / `npx impeccable install` (impeccable.style). Instalação aguarda autorização do usuário. |
-| Dependências (`node_modules`) | **AUSENTES** — `pnpm install` não executado; aguarda autorização. |
-| Navegador para evidência visual | **AUSENTE** — `playwright-core` está no lockfile, mas nenhum binário de Chromium no container. |
+| Skill Impeccable nesta sessão | Instalada após autorização: v4.13.8, copiada de `github.com/pbakaus/impeccable` (commit `8693e5f`) para `~/.claude/skills/impeccable` (fora do repo). `npx impeccable install` falhou: `impeccable.style` bloqueado pela rede do container. Telemetria desligada. |
+| Dependências (`node_modules`) | `pnpm install --frozen-lockfile` OK com `REDISMS_DISABLE_POSTINSTALL=1` (download do Redis bloqueado; usado `/usr/bin/redis-server`). |
+| Navegador para evidência visual | **BLOQUEADO** — CDN do Playwright e `impeccable.style` recusados pela rede; Chromium não disponível no apt. Sem capturas de tela nesta execução. |
 | `DESIGN.md` / `PRODUCT.md` | Não existem. |
 | Node / pnpm | Node 22.23.5, pnpm disponível em `/opt/node22/bin`. |
 
@@ -51,4 +51,11 @@ Não há suíte E2E de navegador nem teste visual/a11y automatizado no repo.
 
 ## Falhas preexistentes
 
-**NÃO EXECUTADO** — lint, typecheck, testes e build dependem de `pnpm install`, que aguarda autorização. Serão registrados aqui assim que rodarem.
+Linha de base (antes de qualquer mudança de UI):
+
+| Comando | Resultado |
+|---|---|
+| `pnpm lint` | exit 0 · 0 erros, 6 avisos (variáveis não usadas) |
+| `pnpm typecheck` | exit 0 |
+| `pnpm build` | exit 0 · aviso de chunk >500 kB (`three-core`, carregado sob demanda) |
+| `pnpm test` (`REDISMS_SYSTEM_BINARY=/usr/bin/redis-server`) | exit 1 · 160/162 passam; 2 falhas **PRÉ-EXISTENTES** de ambiente: `onda11.test.ts` G140/G141 e `onda12.test.ts` G164 exigem `DATABASE_URL` (PostgreSQL), indisponível no container |

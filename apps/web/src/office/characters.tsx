@@ -25,7 +25,7 @@ const STATE_TUNE: Record<VisualState, { bob: number; speed: number; pulse: numbe
   error:      { bob: 0.02, speed: 9.0,  pulse: 1.0,  shake: 1, spin: 0 },
 };
 
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   return useMemo(
     () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
     [],
@@ -133,10 +133,11 @@ export function AgentAvatar({
   facing?: number;
 }) {
   const ring = useRef<THREE.Mesh>(null);
+  const reducedRing = useReducedMotion();
   useFrame(({ clock }) => {
     if (ring.current) {
       const m = ring.current.material as THREE.MeshBasicMaterial;
-      m.opacity = 0.45 + Math.sin(clock.getElapsedTime() * 3) * 0.2;
+      m.opacity = reducedRing ? 0.5 : 0.45 + Math.sin(clock.getElapsedTime() * 3) * 0.2;
     }
   });
   return (
@@ -166,9 +167,10 @@ const STATE_COLOR: Record<VisualState, string> = {
 
 function StateOrb({ state }: { state: VisualState }) {
   const ref = useRef<THREE.Mesh>(null);
+  const reducedOrb = useReducedMotion();
   useFrame(({ clock }) => {
     if (ref.current) {
-      ref.current.position.y = 2.35 + Math.sin(clock.getElapsedTime() * 2) * 0.05;
+      ref.current.position.y = reducedOrb ? 2.35 : 2.35 + Math.sin(clock.getElapsedTime() * 2) * 0.05;
       const s = state === "idle" ? 0.8 : 1;
       ref.current.scale.setScalar(s);
     }

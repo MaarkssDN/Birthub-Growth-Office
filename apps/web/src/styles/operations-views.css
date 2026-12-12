@@ -196,6 +196,28 @@ textarea.ov-input { resize: vertical; min-height: 84px; line-height: 1.5; }
 }
 .ov-confirm h4 { margin: 0; font-size: 14px; }
 .ov-field-hint { margin: 0; font-size: 12px; color: var(--ink-2); }
+.ov-field-error { margin: 0; font-size: 12.5px; color: var(--danger-ink); }
+.ov-decision-facts {
+  margin: 0;
+  display: grid;
+  gap: 10px 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.ov-decision-facts dt { font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 2px; }
+.ov-decision-facts dd { margin: 0; font-size: 13px; color: var(--ink); line-height: 1.45; }
+.ov-confirm-row > td { padding-top: 0; }
+tr.is-deciding > td { border-bottom-color: transparent; }
+
+/* Filtros com contador --------------------------------------------------- */
+.ov-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 12px 0; }
+.ov-filters .ov-select-field { min-width: min(100%, 220px); }
+.ov-filters-count {
+  margin: 0 0 6px auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn-ink);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Funil do piloto -------------------------------------------------------- */
 .ov-funnel {
@@ -259,3 +281,4 @@ textarea.ov-input { resize: vertical; min-height: 84px; line-height: 1.5; }
   white-space: nowrap;
   border: 0;
 }
+.ov-trace-compact { margin: -2px 0 8px; }

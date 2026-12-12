@@ -160,7 +160,7 @@ export function IcpView() {
       )}
 
       {/* Alerta de Governança sobre Intenção de Compra */}
-      <div className="card alert-card" style={{ borderLeft: "4px solid var(--accent)", background: "rgba(255,180,0,0.08)", marginBottom: "16px" }}>
+      <div className="card alert-card" style={{ border: "1px solid color-mix(in srgb, var(--gold) 45%, transparent)", background: "color-mix(in srgb, var(--gold) 8%, var(--surface))", marginBottom: "16px" }}>
         <strong>Regra de Governança:</strong> Toda pontuação de ICP reflete aderência heurística cadastral. Nenhuma métrica deve ser apresentada como evidência de intenção de compra.
       </div>
 
@@ -533,8 +533,8 @@ export function CommunicationView() {
       )}
 
       {/* Banner de Segurança do Sandbox */}
-      <div className="card alert-card" style={{ borderLeft: "4px solid var(--cyan)", background: "rgba(0,180,255,0.06)", marginBottom: "16px" }}>
-        <strong>Sandbox 100% Simulado:</strong> O Birthub Growth Office não efetua envios externos reais na Onda 12. O policy engine bloqueia <code>channel.send</code> e todos os testes são gravados no sandbox para auditoria e teste de falhas controladas.
+      <div className="card alert-card" style={{ border: "1px solid color-mix(in srgb, var(--cyan) 40%, transparent)", background: "color-mix(in srgb, var(--cyan) 6%, var(--surface))", marginBottom: "16px" }}>
+        <strong>Sandbox 100% Simulado:</strong> O Birthub Growth Office não efetua envios externos reais neste modo. O policy engine bloqueia <code>channel.send</code> e todos os testes são gravados no sandbox para auditoria e teste de falhas controladas.
       </div>
 
       <div className="grid-2col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
@@ -769,7 +769,7 @@ export function OfferCatalogView() {
       )}
 
       {/* Regra de Governança */}
-      <div className="card alert-card" style={{ borderLeft: "4px solid var(--cyan)", background: "rgba(0,200,255,0.06)", marginBottom: "16px" }}>
+      <div className="card alert-card" style={{ border: "1px solid color-mix(in srgb, var(--cyan) 40%, transparent)", background: "color-mix(in srgb, var(--cyan) 6%, var(--surface))", marginBottom: "16px" }}>
         <strong>Proteção de Marca e Compliance:</strong> Somente itens com status <code>approved</code> podem ser citados em minutas comerciais. Alegações com status <code>pending_validation</code> bloqueiam o rascunho de abordagem do Beacon até homologação formal.
       </div>
 

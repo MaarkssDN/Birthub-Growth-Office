@@ -66,6 +66,12 @@ export const NAV_MODULES: NavModuleGroup[] = [
         icon: (p) => createElement(IconDashboard, p),
       },
       {
+        id: "approvals",
+        label: "Central de Aprovações",
+        description: "Decisões humanas sobre o que os agentes propõem",
+        icon: (p) => createElement(IconShield, p),
+      },
+      {
         id: "pilot_metrics",
         label: "Métricas Piloto",
         description: "Indicadores de piloto e telemetria comercial",
@@ -181,12 +187,6 @@ export const NAV_MODULES: NavModuleGroup[] = [
     title: "Governança & 3D",
     accent: "cyan",
     items: [
-      {
-        id: "approvals",
-        label: "Aprovações",
-        description: "Supervisão humana L0–L3 e decisões",
-        icon: (p) => createElement(IconShield, p),
-      },
       {
         id: "timeline",
         label: "Timeline",

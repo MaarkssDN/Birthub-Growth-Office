@@ -2,6 +2,16 @@ import { useState } from "react";
 import { useAsync } from "./hooks";
 import { api, type OpportunityRecord, type ScoutCompany } from "./api";
 
+/** Códigos de entrega ficam fora do rótulo principal, mas acessíveis para rastreabilidade. */
+function TraceLine({ codes }: { codes: string }) {
+  return (
+    <details className="ov-trace ov-trace-compact">
+      <summary>Rastreabilidade</summary>
+      <span className="mono tiny">{codes}</span>
+    </details>
+  );
+}
+
 const REVIEW_LABEL: Record<string, string> = {
   pending: "pendente",
   approved: "aprovada",
@@ -160,7 +170,8 @@ function Dossier({
       </div>
 
       <div className="card" style={{ background: "var(--surface-alt)", marginBottom: 12 }}>
-        <h4>Revisão e Promoção para Oportunidade Comercial (G116 / Onda 11)</h4>
+        <h4>Revisão e promoção para oportunidade comercial</h4>
+        <TraceLine codes="G116 · Onda 11" />
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
           <span>
             Status atual: <span className={`badge ${REVIEW_BADGE[d.reviewStatus] ?? "dim"}`}>{REVIEW_LABEL[d.reviewStatus]}</span>
@@ -735,7 +746,8 @@ function OpportunityDetailPanel({
 
       <div className="grid cols-2" style={{ marginTop: 12 }}>
         <div className="card" style={{ background: "var(--surface-alt)" }}>
-          <h4>Proveniência e Governança (G133)</h4>
+          <h4>Proveniência e governança</h4>
+          <TraceLine codes="G133" />
           <dl className="kv">
             <dt>ID Oportunidade</dt>
             <dd className="mono">{opp.id}</dd>
@@ -801,7 +813,8 @@ function OpportunityDetailPanel({
       {/* Controles de Movimentação de Estágio e Prioridade */}
       <div className="grid cols-2" style={{ marginTop: 12 }}>
         <div className="card" style={{ background: "var(--surface-alt)" }}>
-          <h4>Movimentar Etapa Comercial (G134)</h4>
+          <h4>Movimentar etapa comercial</h4>
+          <TraceLine codes="G134" />
           <div style={{ display: "grid", gap: 8 }}>
             <select
               data-testid="pipeline-transition-select"
@@ -840,7 +853,8 @@ function OpportunityDetailPanel({
         </div>
 
         <div className="card" style={{ background: "var(--surface-alt)" }}>
-          <h4>Prioridade Comercial e Regra Determinística (G136)</h4>
+          <h4>Prioridade comercial e regra determinística</h4>
+          <TraceLine codes="G136" />
           <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
             Teto determinístico para score {opp.icpScore}/100: <b>{maxDirectPriority}</b>. Prioridades acima do teto exigem aprovação humana.
           </p>
@@ -877,7 +891,8 @@ function OpportunityDetailPanel({
       <div className="card" style={{ background: "var(--surface-alt)", marginTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div>
-            <h4 style={{ margin: 0 }}>Orquestração Comercial — 6 Agentes Ativos (G135)</h4>
+            <h4 style={{ margin: 0 }}>Orquestração comercial com os 6 agentes ativos</h4>
+            <TraceLine codes="G135 · Fase 03" />
             <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>
               Aegis (Supervisão) → Relay (Coordenação) → Scout (Dossiê) → Meridian (Qualificação SDR) → Beacon (Proposta Outbound) → Pledge (Follow-up e Aprovação).
             </p>

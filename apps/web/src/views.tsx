@@ -471,7 +471,7 @@ export function PublicPortalView({
         <div className="hero-badge-wrap">
           <span className="pill-badge cyan">⚡ ECOSSISTEMA DE ALTA PERFORMANCE</span>
           <span className="pill-badge iris">CENTRO DE COMANDO COMERCIAL</span>
-          <span className="pill-badge gold">ONDA 14 · ISOLAMENTO 127.0.0.1</span>
+          <span className="pill-badge gold" title="Rastreabilidade: Onda 14 · isolamento 127.0.0.1">Ambiente local isolado</span>
         </div>
 
         <h1 className="hero-sales-title">

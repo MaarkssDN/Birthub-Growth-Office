@@ -8,11 +8,13 @@ interface SidebarProps {
   onSelectTab: (tab: TabId) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  /** Contadores por aba (ex.: aprovações pendentes). Só aparece quando > 0. */
+  counts?: Partial<Record<TabId, number>>;
 }
 
 const COLLAPSE_KEY = "@bgo:sidebar-collapsed";
 
-export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile }: SidebarProps) {
+export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile, counts }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem(COLLAPSE_KEY) === "true";
@@ -65,15 +67,16 @@ export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile }: S
           {NAV_MODULES.map((group) => (
             <div key={group.id}>
               {!isCompact && (
-                <div className="bh-sidebar-group-title">
+                <div className="bh-sidebar-group-title" title={`Código do módulo: ${group.code}`}>
                   <span>{group.title}</span>
-                  <span className="bh-sidebar-group-code">{group.code}</span>
                 </div>
               )}
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {group.items.map((item) => {
                   const active = activeTab === item.id;
                   const activeClass = active ? `is-active-${group.accent}` : "";
+                  const count = counts?.[item.id] ?? 0;
+                  const countLabel = count > 0 ? `, ${count} ${count === 1 ? "pendente" : "pendentes"}` : "";
                   return (
                     <button
                       key={item.id}
@@ -85,11 +88,17 @@ export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile }: S
                       }}
                       title={isCompact ? item.label : item.description}
                       aria-current={active ? "page" : undefined}
+                      aria-label={`${item.label}${countLabel}`}
                     >
                       <span className="sidebar-icon-well">{item.icon({ size: 16 })}</span>
                       {!isCompact && (
                         <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                           {item.label}
+                        </span>
+                      )}
+                      {count > 0 && (
+                        <span className={`sidebar-count ${isCompact ? "is-compact" : ""}`} aria-hidden="true">
+                          {count > 99 ? "99+" : count}
                         </span>
                       )}
                     </button>
@@ -102,7 +111,7 @@ export function Sidebar({ activeTab, onSelectTab, mobileOpen, onCloseMobile }: S
 
         <div className="bh-sidebar-footer">
           <div style={{ display: "flex", alignItems: "center", justifyContent: isCompact ? "center" : "space-between", gap: 6 }}>
-            <span className="sim-badge" title="Nenhum envio externo é realizado na Onda 00">
+            <span className="sim-badge" title="Modo simulação: nenhum envio externo é realizado">
               {isCompact ? "SIM" : "SIMULAÇÃO"}
             </span>
             {!isCompact && (

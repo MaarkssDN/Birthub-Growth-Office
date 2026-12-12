@@ -891,3 +891,29 @@ code, .mono, .font-mono {
     animation: none !important;
   }
 }
+
+/* Contador de pendências na navegação (ex.: Central de Aprovações). */
+.sidebar-nav-card { position: relative; }
+.sidebar-count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--gold);
+  color: var(--on-neon, #0D0D0D);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-count.is-compact {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
+}
